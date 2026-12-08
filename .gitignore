@@ -1,0 +1,25 @@
+# ---- Secrets : rien de tout ça ne doit partir sur GitHub ----
+.env
+*.env
+.aws/
+*.pem
+*.key
+credentials*
+rapport_identifiants*.csv
+credential_report*.csv
+
+# ---- Fichiers générés ----
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.zip
+build/
+dist/
+
+# ---- Éditeur et système ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
