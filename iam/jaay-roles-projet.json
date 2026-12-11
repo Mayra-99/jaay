@@ -1,0 +1,32 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "GererSeulementLesRolesJaay",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole", "iam:DeleteRole", "iam:TagRole", "iam:UpdateAssumeRolePolicy",
+        "iam:PutRolePolicy", "iam:DeleteRolePolicy",
+        "iam:AttachRolePolicy", "iam:DetachRolePolicy",
+        "iam:CreateInstanceProfile", "iam:DeleteInstanceProfile",
+        "iam:AddRoleToInstanceProfile", "iam:RemoveRoleFromInstanceProfile"
+      ],
+      "Resource": [
+        "arn:aws:iam::*:role/jaay-*",
+        "arn:aws:iam::*:instance-profile/jaay-*"
+      ]
+    },
+    {
+      "Sid": "ConfierUnRoleJaayAUnService",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::*:role/jaay-*"
+    },
+    {
+      "Sid": "LireIAMEtRapportIdentifiants",
+      "Effect": "Allow",
+      "Action": ["iam:Get*", "iam:List*", "iam:GenerateCredentialReport"],
+      "Resource": "*"
+    }
+  ]
+}
