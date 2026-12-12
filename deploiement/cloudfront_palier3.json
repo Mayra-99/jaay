@@ -1,0 +1,18 @@
+{
+  "DistributionConfig": {
+    "CallerReference": "jaay-palier3-20261212210450",
+    "Comment": "Jaay vitrine palier 3",
+    "Enabled": true,
+    "DefaultRootObject": "index.html",
+    "PriceClass": "PriceClass_100",
+    "Origins": { "Quantity": 2, "Items": [
+      { "Id": "site", "DomainName": "jaay-site-2612.s3.eu-west-1.amazonaws.com", "S3OriginConfig": { "OriginAccessIdentity": "" }, "OriginAccessControlId": "E1DGGOROU0BU3K" },
+      { "Id": "photos", "DomainName": "jaay-photos-2612.s3.eu-west-1.amazonaws.com", "S3OriginConfig": { "OriginAccessIdentity": "" }, "OriginAccessControlId": "E1DGGOROU0BU3K" }
+    ]},
+    "DefaultCacheBehavior": { "TargetOriginId": "site", "ViewerProtocolPolicy": "redirect-to-https", "CachePolicyId": "658327ea-f89d-4fab-a63d-7e88639e58f6" },
+    "CacheBehaviors": { "Quantity": 1, "Items": [
+      { "PathPattern": "/photos/*", "TargetOriginId": "photos", "ViewerProtocolPolicy": "redirect-to-https", "CachePolicyId": "658327ea-f89d-4fab-a63d-7e88639e58f6" }
+    ]}
+  },
+  "Tags": { "Items": [ { "Key": "Projet", "Value": "jaay" } ] }
+}
