@@ -25,6 +25,6 @@ Prix catalogue AWS en Irlande (eu-west-1), sans crédits gratuits, 730 heures pa
 
 **Total : 12,68 $ par mois, soit environ 7 680 F CFA.** C'est plus que tout le budget du projet (10 $).
 
-- Une instance **arrêtée** ne paie plus l'heure de calcul, mais l'adresse IPv4 publique et le volume EBS restent facturés. Seule la **résiliation** arrête tous les frais.
+- Une instance **arrêtée** ne paie plus l'heure de calcul, et AWS lui **retire** son adresse IPv4 publique automatique (donc plus de frais d'IP ; elle en reçoit une nouvelle au redémarrage). Seul le volume EBS reste facturé (≈ 0,02 $ par jour). Seule la **résiliation** arrête tous les frais.
 - Gardée 3 jours (72 h) avant sa résiliation au palier 3, l'instance coûte environ 1,25 $ (≈ 757 F CFA).
 - Conclusion : un serveur allumé jour et nuit coûte trop cher pour une vitrine. D'où le passage à S3 + CloudFront au palier 3.
