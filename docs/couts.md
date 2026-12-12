@@ -36,3 +36,11 @@ Prix catalogue AWS en Irlande (eu-west-1), sans crédits gratuits, 730 heures pa
 **Sur EC2, la vitrine coûtait 12,68 $ par mois (≈ 7 680 F CFA), que des clients passent ou non ; sur S3 + CloudFront, elle coûte moins d'un centime par mois à notre échelle (≈ 230 Ko stockés, livraison dans l'offre gratuite de CloudFront).**
 
 On ne paie plus une machine allumée, seulement ce qui est stocké et livré.
+
+Palier 4 · Lambda + DynamoDB
+Coût du palier 4 : ≈ 0 $. On ne paie qu'à l'appel, et nos volumes restent dans l'offre gratuite permanente.
+
+Lambda : 1 million d'appels et 400 000 Go-secondes gratuits par mois. Un appel au catalogue dure moins d'une seconde avec 128 Mo.
+DynamoDB à la demande : 25 Go de stockage gratuits ; nos 6 produits pèsent moins de 2 Ko. Les lectures et écritures coûtent quelques millièmes de dollar pour toute la durée du projet.
+S3 entrees/ : quelques photos et vocaux de test, moins d'un centime par mois.
+Comparaison : EC2 = 12,68 $ par mois (≈ 7 680 F CFA), allumé même sans client ; Lambda + DynamoDB = quasi 0 $, payé seulement quand un client ou une vendeuse appelle.
