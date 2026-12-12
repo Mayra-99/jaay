@@ -16,6 +16,8 @@ Budget total : 10 $ · Taux utilisé : 1 $ = 605,85 F CFA (BCEAO, 3 déc. 2026)
 | 2      | Instance EC2 t3.micro (0,0114 $/h × 730 h)   | à l'heure           | 8,32            | 5 042               |               |
 | 2      | Adresse IPv4 publique (0,005 $/h × 730 h)    | à l'heure           | 3,65            | 2 211               |               |
 | 2      | Volume EBS gp3 8 Go (0,088 $/Go/mois)        | au Go par mois      | 0,70            | 427                 |               |
+| 3      | S3 : 2 compartiments, ≈ 230 Ko (0,023 $/Go/mois) | au Go par mois | < 0,01 | < 6 | |
+| 3      | CloudFront (offre gratuite : 1 To et 10 millions de requêtes par mois) | au Go livré | 0 | 0 | |
 
 **Total dépensé à ce jour :** 0 $
 
@@ -28,3 +30,9 @@ Prix catalogue AWS en Irlande (eu-west-1), sans crédits gratuits, 730 heures pa
 - Une instance **arrêtée** ne paie plus l'heure de calcul, et AWS lui **retire** son adresse IPv4 publique automatique (donc plus de frais d'IP ; elle en reçoit une nouvelle au redémarrage). Seul le volume EBS reste facturé (≈ 0,02 $ par jour). Seule la **résiliation** arrête tous les frais.
 - Gardée 3 jours (72 h) avant sa résiliation au palier 3, l'instance coûte environ 1,25 $ (≈ 757 F CFA).
 - Conclusion : un serveur allumé jour et nuit coûte trop cher pour une vitrine. D'où le passage à S3 + CloudFront au palier 3.
+
+## Palier 3 · Avant / après
+
+**Sur EC2, la vitrine coûtait 12,68 $ par mois (≈ 7 680 F CFA), que des clients passent ou non ; sur S3 + CloudFront, elle coûte moins d'un centime par mois à notre échelle (≈ 230 Ko stockés, livraison dans l'offre gratuite de CloudFront).**
+
+On ne paie plus une machine allumée, seulement ce qui est stocké et livré.
