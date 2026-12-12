@@ -7,22 +7,56 @@
   <style>
     body { font-family: sans-serif; margin: 0; background: #fff8ef; color: #222; }
     header { background: #e07a1f; color: #fff; padding: 16px; text-align: center; }
+    header a { color: #fff; }
     main { display: grid; gap: 12px; padding: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
     .produit { background: #fff; border-radius: 10px; padding: 12px; box-shadow: 0 1px 4px #0002; }
     .produit img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: #eee; }
     .prix { font-weight: bold; color: #b5490b; }
+    #etat { text-align: center; padding: 12px; color: #666; }
     footer { text-align: center; font-size: 12px; padding: 12px; color: #666; }
   </style>
 </head>
 <body>
-  <header><h1>Jaay</h1><p>La vitrine des vendeuses du marché Tilène</p></header>
-  <main>
-    <div class="produit"><img src="/photos/bissap.jpg" alt="Bissap séché"><h2>Bissap séché</h2><p>Rayon : épices</p><p class="prix">1 500 F le kilo</p><p>Vendeuse : Awa</p></div>
-    <div class="produit"><img src="/photos/mangues.jpg" alt="Mangues de Casamance"><h2>Mangues de Casamance</h2><p>Rayon : fruits et légumes</p><p class="prix">1 000 F le kilo</p><p>Vendeuse : Fatou</p></div>
-    <div class="produit"><img src="/photos/wax.jpg" alt="Pagne wax"><h2>Pagne wax</h2><p>Rayon : tissus</p><p class="prix">6 000 F les 6 yards</p><p>Vendeuse : Ndeye</p></div>
-    <div class="produit"><img src="/photos/panier.jpg" alt="Panier en osier"><h2>Panier en osier</h2><p>Rayon : artisanat</p><p class="prix">4 000 F la pièce</p><p>Vendeuse : Khady</p></div>
-    <div class="produit"><img src="/photos/karite.jpg" alt="Beurre de karité"><h2>Beurre de karité</h2><p>Rayon : cosmétiques</p><p class="prix">2 000 F le pot</p><p>Vendeuse : Mariama</p></div>
-  </main>
-  <footer>Palier 3 · servie par S3 + CloudFront (sans serveur)</footer>
+  <header><h1>Jaay</h1><p>La vitrine des vendeuses du marché Tilène</p><p><a href="depot.html">Je suis vendeuse : ajouter un produit</a></p></header>
+  <p id="etat">Chargement du catalogue…</p>
+  <main id="catalogue"></main>
+  <footer>Palier 4 · catalogue lu en direct depuis DynamoDB par une fonction Lambda</footer>
+
+  <script>
+    // L'adresse de la Lambda « catalogue » (URL de fonction). Ce n'est pas un secret.
+    const URL_CATALOGUE = "https://mlvjqevypo3cutzgwymbaaelgq0mmngk.lambda-url.eu-west-1.on.aws/";
+
+    // Petit outil : créer un élément avec du texte (textContent = pas d'injection HTML)
+    function el(balise, texte, classe) {
+      const e = document.createElement(balise);
+      if (texte !== undefined) e.textContent = texte;
+      if (classe) e.className = classe;
+      return e;
+    }
+
+    async function chargerCatalogue() {
+      const etat = document.getElementById("etat");
+      const zone = document.getElementById("catalogue");
+      try {
+        const rep = await fetch(URL_CATALOGUE);               // 1. demander le catalogue au crieur
+        if (!rep.ok) throw new Error("code " + rep.status);
+        const { produits } = await rep.json();                 // 2. lire la réponse JSON
+        zone.innerHTML = "";
+        for (const p of produits) {                            // 3. une carte par produit
+          const carte = el("div", undefined, "produit");
+          const img = el("img");
+          img.src = "/" + p.photo;                             // photo servie par CloudFront (/photos/...)
+          img.alt = p.produit;
+          carte.append(img, el("h2", p.produit), el("p", "Rayon : " + (p.rayon || "à préciser")),
+            el("p", p.prix.toLocaleString("fr-FR") + " F le " + p.unite, "prix"), el("p", "Vendeuse : " + p.vendeuse));
+          zone.append(carte);
+        }
+        etat.textContent = produits.length + " produits en vitrine";
+      } catch (err) {
+        etat.textContent = "Le catalogue est indisponible pour le moment (" + err.message + ").";
+      }
+    }
+    chargerCatalogue();
+  </script>
 </body>
 </html>

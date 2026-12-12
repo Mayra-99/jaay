@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jaay · Ajouter un produit</title>
+  <style>
+    body { font-family: sans-serif; margin: 0; background: #fff8ef; color: #222; }
+    header { background: #e07a1f; color: #fff; padding: 16px; text-align: center; }
+    header a { color: #fff; }
+    form { max-width: 420px; margin: 16px auto; padding: 16px; background: #fff; border-radius: 10px; box-shadow: 0 1px 4px #0002; }
+    label { display: block; font-size: 20px; margin: 18px 0 8px; }
+    input[type=file] { font-size: 16px; width: 100%; }
+    button { margin-top: 24px; width: 100%; padding: 16px; font-size: 20px; border: 0; border-radius: 10px; background: #e07a1f; color: #fff; }
+    #etat { text-align: center; padding: 12px; font-size: 18px; }
+  </style>
+</head>
+<body>
+  <header><h1>Jaay</h1><p>Ajouter un produit : une photo et un message vocal, sans rien taper</p><p><a href="index.html">Retour à la vitrine</a></p></header>
+  <form id="formulaire">
+    <label for="photo">📷 1. La photo du produit</label>
+    <input id="photo" type="file" accept="image/*" capture="environment" required>
+    <label for="vocal">🎤 2. Le message vocal (nom, prix, unité)</label>
+    <input id="vocal" type="file" accept="audio/*" capture required>
+    <button type="submit">Envoyer</button>
+  </form>
+  <p id="etat"></p>
+
+  <script>
+    // L'adresse de la Lambda « dépôt » (URL de fonction). Ce n'est pas un secret.
+    const URL_DEPOT = "https://ydfl4mtkmxnkhidfqrev3m3foe0eomtx.lambda-url.eu-west-1.on.aws/";
+
+    // Extension d'un fichier ("photo.JPG" -> "jpg") ; sinon on la devine depuis son type
+    function extension(fichier, defaut) {
+      const morceaux = fichier.name.split(".");
+      if (morceaux.length > 1) return morceaux.pop().toLowerCase();
+      const type = (fichier.type.split("/")[1] || "").replace("x-", "").replace("mpeg", "mp3");
+      return type || defaut;
+    }
+
+    // Envoyer UN fichier avec son ticket (POST présigné) : champs du ticket d'abord, fichier en dernier
+    async function envoyer(ticket, fichier) {
+      const donnees = new FormData();
+      for (const [cle, valeur] of Object.entries(ticket.fields)) donnees.append(cle, valeur);
+      donnees.append("file", fichier);
+      const rep = await fetch(ticket.url, { method: "POST", body: donnees });
+      if (!rep.ok) throw new Error("dépôt refusé (code " + rep.status + ")");
+    }
+
+    document.getElementById("formulaire").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const etat = document.getElementById("etat");
+      const photo = document.getElementById("photo").files[0];
+      const vocal = document.getElementById("vocal").files[0];
+      try {
+        etat.textContent = "⏳ Demande des tickets…";
+        const url = URL_DEPOT + "?photo=" + extension(photo, "jpg") + "&vocal=" + extension(vocal, "m4a");
+        const rep = await fetch(url);                              // 1. le gardien donne 2 tickets
+        const tickets = await rep.json();
+        if (!rep.ok) throw new Error(tickets.erreur || "code " + rep.status);
+        etat.textContent = "⏳ Envoi de la photo…";
+        await envoyer(tickets.photo, photo);                       // 2. la photo va dans entrees/<id>/
+        etat.textContent = "⏳ Envoi du message vocal…";
+        await envoyer(tickets.vocal, vocal);                       // 3. le vocal aussi
+        etat.textContent = "✅ Reçu ! Numéro de dépôt : " + tickets.id;
+      } catch (err) {
+        etat.textContent = "❌ " + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
