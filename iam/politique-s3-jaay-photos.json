@@ -1,0 +1,11 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Sid": "LectureSeulementParNotreCloudFront",
+    "Effect": "Allow",
+    "Principal": { "Service": "cloudfront.amazonaws.com" },
+    "Action": "s3:GetObject",
+    "Resource": "arn:aws:s3:::jaay-photos-2612/*",
+    "Condition": { "StringEquals": { "AWS:SourceArn": "arn:aws:cloudfront::467551550645:distribution/E11ZMJCJA4GY41" } }
+  }]
+}
