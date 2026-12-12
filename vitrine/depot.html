@@ -9,9 +9,14 @@
     header { background: #e07a1f; color: #fff; padding: 16px; text-align: center; }
     header a { color: #fff; }
     form { max-width: 420px; margin: 16px auto; padding: 16px; background: #fff; border-radius: 10px; box-shadow: 0 1px 4px #0002; }
-    label { display: block; font-size: 20px; margin: 18px 0 8px; }
+    label, .titre { display: block; font-size: 20px; margin: 18px 0 8px; }
     input[type=file] { font-size: 16px; width: 100%; }
-    button { margin-top: 24px; width: 100%; padding: 16px; font-size: 20px; border: 0; border-radius: 10px; background: #e07a1f; color: #fff; }
+    button { width: 100%; padding: 16px; font-size: 20px; border: 0; border-radius: 10px; background: #e07a1f; color: #fff; }
+    #micro { background: #2e7d32; }
+    #micro.enregistre { background: #c62828; }
+    #envoyer { margin-top: 24px; }
+    audio { width: 100%; margin-top: 10px; }
+    .petit { font-size: 14px; color: #666; margin-top: 12px; }
     #etat { text-align: center; padding: 12px; font-size: 18px; }
   </style>
 </head>
@@ -20,22 +25,70 @@
   <form id="formulaire">
     <label for="photo">📷 1. La photo du produit</label>
     <input id="photo" type="file" accept="image/*" capture="environment" required>
-    <label for="vocal">🎤 2. Le message vocal (nom, prix, unité)</label>
-    <input id="vocal" type="file" accept="audio/*" capture required>
-    <button type="submit">Envoyer</button>
+
+    <span class="titre">🎤 2. Le message vocal (nom, prix, unité)</span>
+    <button type="button" id="micro">🎤 Appuyer pour parler</button>
+    <audio id="ecoute" controls hidden></audio>
+    <p class="petit">Ou choisir un fichier audio déjà enregistré (m4a, mp3…) :</p>
+    <input id="vocal" type="file" accept="audio/*">
+
+    <button type="submit" id="envoyer">Envoyer</button>
   </form>
   <p id="etat"></p>
 
   <script>
     // L'adresse de la Lambda « dépôt » (URL de fonction). Ce n'est pas un secret.
     const URL_DEPOT = "https://ydfl4mtkmxnkhidfqrev3m3foe0eomtx.lambda-url.eu-west-1.on.aws/";
+    const etat = document.getElementById("etat");
 
-    // Extension d'un fichier ("photo.JPG" -> "jpg") ; sinon on la devine depuis son type
+    // ---------- Le micro : enregistrer la voix directement dans la page ----------
+    // Sur iPhone, un champ « fichier audio » avec capture ouvre la CAMÉRA (vidéo .MOV) :
+    // on enregistre donc le son nous-mêmes avec le micro (MediaRecorder).
+    let enregistreur = null, morceaux = [], vocalEnregistre = null;
+    const boutonMicro = document.getElementById("micro");
+
+    // Choisir l'extension selon le format produit par le téléphone
+    function extensionAudio(type) {
+      if (type.includes("mp4") || type.includes("aac")) return "m4a";   // iPhone (Safari)
+      if (type.includes("webm")) return "webm";                         // Android (Chrome)
+      if (type.includes("ogg")) return "ogg";
+      return "m4a";
+    }
+
+    boutonMicro.addEventListener("click", async () => {
+      if (enregistreur && enregistreur.state === "recording") {      // 2e appui : on arrête
+        enregistreur.stop();
+        return;
+      }
+      try {
+        const flux = await navigator.mediaDevices.getUserMedia({ audio: true });  // demande l'accès au micro
+        morceaux = [];
+        enregistreur = new MediaRecorder(flux);
+        enregistreur.ondataavailable = (e) => { if (e.data.size > 0) morceaux.push(e.data); };
+        enregistreur.onstop = () => {
+          flux.getTracks().forEach((piste) => piste.stop());          // éteindre le micro
+          const type = (enregistreur.mimeType || "audio/mp4").split(";")[0];
+          const blob = new Blob(morceaux, { type });
+          vocalEnregistre = new File([blob], "vocal." + extensionAudio(type), { type });
+          const ecoute = document.getElementById("ecoute");
+          ecoute.src = URL.createObjectURL(blob);                      // pour se réécouter
+          ecoute.hidden = false;
+          boutonMicro.classList.remove("enregistre");
+          boutonMicro.textContent = "✅ Vocal prêt · appuyer pour recommencer";
+        };
+        enregistreur.start();
+        boutonMicro.classList.add("enregistre");
+        boutonMicro.textContent = "⏹️ Parlez… appuyer pour arrêter";
+      } catch (err) {
+        etat.textContent = "❌ Micro indisponible (" + err.message + ") : choisissez un fichier audio.";
+      }
+    });
+
+    // ---------- L'envoi ----------
     function extension(fichier, defaut) {
-      const morceaux = fichier.name.split(".");
-      if (morceaux.length > 1) return morceaux.pop().toLowerCase();
-      const type = (fichier.type.split("/")[1] || "").replace("x-", "").replace("mpeg", "mp3");
-      return type || defaut;
+      const morceauxNom = fichier.name.split(".");
+      if (morceauxNom.length > 1) return morceauxNom.pop().toLowerCase();
+      return defaut;
     }
 
     // Envoyer UN fichier avec son ticket (POST présigné) : champs du ticket d'abord, fichier en dernier
@@ -49,15 +102,15 @@
 
     document.getElementById("formulaire").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const etat = document.getElementById("etat");
       const photo = document.getElementById("photo").files[0];
-      const vocal = document.getElementById("vocal").files[0];
+      const vocal = vocalEnregistre || document.getElementById("vocal").files[0];  // le micro d'abord
+      if (!vocal) { etat.textContent = "🎤 Enregistrez d'abord le message vocal."; return; }
       try {
         etat.textContent = "⏳ Demande des tickets…";
         const url = URL_DEPOT + "?photo=" + extension(photo, "jpg") + "&vocal=" + extension(vocal, "m4a");
         const rep = await fetch(url);                              // 1. le gardien donne 2 tickets
         const tickets = await rep.json();
-        if (!rep.ok) throw new Error(tickets.erreur || "code " + rep.status);
+        if (!rep.ok) throw new Error((tickets.erreur || "code " + rep.status) + " (" + extension(photo, "?") + " / " + extension(vocal, "?") + ")");
         etat.textContent = "⏳ Envoi de la photo…";
         await envoyer(tickets.photo, photo);                       // 2. la photo va dans entrees/<id>/
         etat.textContent = "⏳ Envoi du message vocal…";
