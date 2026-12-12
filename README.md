@@ -23,7 +23,7 @@ Rôles permanents : **may**, budget, journal des ajustements et README final ; *
 
 ## Règles du projet
 
-- Une seule région AWS pour tout le projet : **eu-west-1 (Irlande)** proposée, _à valider en équipe_. Paris était envisagée, mais Rekognition n'y est pas disponible (voir `docs/journal_ajustements.md`).
+- Une seule région AWS pour tout le projet : **eu-west-1 (Irlande)**, validée en équipe le 11/12/2026. Paris était envisagée, mais Rekognition n'y est pas disponible (voir `docs/journal_ajustements.md`).
 - Budget total : **10 $**, surveillé par une alerte AWS Budgets ; toutes les ressources portent l'étiquette `Projet=jaay`.
 - **Aucune clé d'accès, aucun mot de passe dans ce dépôt.** Connexion de la CLI avec `aws login` (AWS CLI ≥ 2.32.0).
 - Données fictives uniquement.
