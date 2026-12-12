@@ -1,0 +1,9 @@
+{
+  "AllowOrigins": [
+    "*"
+  ],
+  "AllowMethods": [
+    "GET"
+  ],
+  "MaxAge": 300
+}
