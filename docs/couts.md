@@ -52,3 +52,22 @@ Comparaison : EC2 = 12,68 $ par mois (≈ 7 680 F CFA), allumé même sans clien
 - Nos tests du 15 déc : environ 23 photos → ≈ 0,05 $, pris sur les crédits de l'offre gratuite.
 - À l'échelle du marché : 40 vendeuses × 5 photos par jour × 30 jours = 6 000 photos → **≈ 12 $ par mois (≈ 7 300 F CFA)**.
 - Garde-fou : la notification ne se déclenche que sur `entrees/` et les formats `.jpg/.jpeg/.png` ; les vocaux ne coûtent rien à Rekognition.
+## Palier 6 · Transcribe
+
+### Coût d'un vocal
+* **Facturation :** Amazon Transcribe facture à la seconde, sans minimum, au tarif de **0,006 $ / minute** *(tarif affiché pour `us-east-1` sur la page de prix au 15/12/2026 ; le tarif Irlande `eu-west-1` est à confirmer dans l'Explorateur de coûts)*.
+* **Coût unitaire :** Un vocal de 10 secondes revient à **≈ 0,001 $** (**≈ 0,6 F CFA**).
+* **Options :** Le vocabulaire personnalisé n'entraîne aucun surcoût.
+
+### Estimation des coûts
+
+| Scénario | Volume | Durée totale | Coût estimé | Couverture / Offre |
+| :--- | :--- | :--- | :--- | :--- |
+| **Tests (15 déc.)** | 21 vocaux (5 à 25 s) | ≈ 4 minutes | ≈ 0,03 $ | Couvert par les **60 min/mois gratuites** (ou crédits AWS) |
+| **Échelle marché** | 40 vendeuses × 5 vocaux/j × 30 j (10 s) | 1 000 minutes | **≈ 6 $ / mois** (≈ 3 600 F CFA) | Hors offre gratuite au-delà de 60 min |
+
+* **Compute & Base de données :** Les exécutions de la Lambda (`écoute`, 2 appels par vocal, `< 0,5 s`) et les mises à jour DynamoDB restent intégralement dans l'**offre gratuite AWS**.
+
+### Garde-fou technique
+> La notification S3 ne se déclenche **que** sur le préfixe `entrees/` (formats audio) et sur `transcriptions/*.json`. **Une photo ne lance jamais Amazon Transcribe.**
+
