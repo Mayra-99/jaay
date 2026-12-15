@@ -1,10 +1,14 @@
 {
   "LambdaFunctionConfigurations": [
-    { "Id": "vision-jpg",  "LambdaFunctionArn": "arn:aws:lambda:eu-west-1:467551550645:function:jaay-vision", "Events": ["s3:ObjectCreated:*"],
-      "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "entrees/" }, { "Name": "suffix", "Value": ".jpg" } ] } } },
-    { "Id": "vision-jpeg", "LambdaFunctionArn": "arn:aws:lambda:eu-west-1:467551550645:function:jaay-vision", "Events": ["s3:ObjectCreated:*"],
-      "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "entrees/" }, { "Name": "suffix", "Value": ".jpeg" } ] } } },
-    { "Id": "vision-png",  "LambdaFunctionArn": "arn:aws:lambda:eu-west-1:467551550645:function:jaay-vision", "Events": ["s3:ObjectCreated:*"],
-      "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "entrees/" }, { "Name": "suffix", "Value": ".png" } ] } } }
+    { "Id": "vision-jpg", "LambdaFunctionArn": "arn:aws:lambda:eu-west-1:467551550645:function:jaay-vision", "Events": ["s3:ObjectCreated:*"], "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "entrees/" }, { "Name": "suffix", "Value": ".jpg" } ] } } },
+    { "Id": "vision-jpeg", "LambdaFunctionArn": "arn:aws:lambda:eu-west-1:467551550645:function:jaay-vision", "Events": ["s3:ObjectCreated:*"], "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "entrees/" }, { "Name": "suffix", "Value": ".jpeg" } ] } } },
+    { "Id": "vision-png", "LambdaFunctionArn": "arn:aws:lambda:eu-west-1:467551550645:function:jaay-vision", "Events": ["s3:ObjectCreated:*"], "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "entrees/" }, { "Name": "suffix", "Value": ".png" } ] } } },
+    { "Id": "ecoute-m4a", "LambdaFunctionArn": "arn:aws:lambda:eu-west-1:467551550645:function:jaay-ecoute", "Events": ["s3:ObjectCreated:*"], "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "entrees/" }, { "Name": "suffix", "Value": ".m4a" } ] } } },
+    { "Id": "ecoute-webm", "LambdaFunctionArn": "arn:aws:lambda:eu-west-1:467551550645:function:jaay-ecoute", "Events": ["s3:ObjectCreated:*"], "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "entrees/" }, { "Name": "suffix", "Value": ".webm" } ] } } },
+    { "Id": "ecoute-mp3", "LambdaFunctionArn": "arn:aws:lambda:eu-west-1:467551550645:function:jaay-ecoute", "Events": ["s3:ObjectCreated:*"], "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "entrees/" }, { "Name": "suffix", "Value": ".mp3" } ] } } },
+    { "Id": "ecoute-ogg", "LambdaFunctionArn": "arn:aws:lambda:eu-west-1:467551550645:function:jaay-ecoute", "Events": ["s3:ObjectCreated:*"], "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "entrees/" }, { "Name": "suffix", "Value": ".ogg" } ] } } },
+    { "Id": "ecoute-wav", "LambdaFunctionArn": "arn:aws:lambda:eu-west-1:467551550645:function:jaay-ecoute", "Events": ["s3:ObjectCreated:*"], "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "entrees/" }, { "Name": "suffix", "Value": ".wav" } ] } } },
+    { "Id": "ecoute-amr", "LambdaFunctionArn": "arn:aws:lambda:eu-west-1:467551550645:function:jaay-ecoute", "Events": ["s3:ObjectCreated:*"], "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "entrees/" }, { "Name": "suffix", "Value": ".amr" } ] } } },
+    { "Id": "ecoute-transcription", "LambdaFunctionArn": "arn:aws:lambda:eu-west-1:467551550645:function:jaay-ecoute", "Events": ["s3:ObjectCreated:*"], "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "transcriptions/" }, { "Name": "suffix", "Value": ".json" } ] } } }
   ]
 }
