@@ -9,6 +9,7 @@
 # Droits de son rôle : lire entrees/, lire et écrire transcriptions/,
 # lancer Transcribe, mettre à jour jaay-produits, écrire son journal.
 # ==============================================================
+import difflib
 import json
 import os
 import re
@@ -145,6 +146,40 @@ def lettres_en_nombre(mots):
     return total + courant if vu else None
 
 
+def nombre_en_chiffres(bloc):
+    """« 1 500 » -> 1500 ; « 700 750 » (la vendeuse se reprend) -> 750.
+    Un espace sépare les milliers seulement si le 1er groupe a 1 ou 2 chiffres
+    (1 500, 12 500) ou si la suite est « 000 » (100 000). Sinon ce sont deux
+    nombres dits l'un après l'autre : on garde le DERNIER (la correction)."""
+    groupes = re.findall(r"\d+", bloc)
+    nombres, courant = [], groupes[0]
+    for g in groupes[1:]:
+        if len(g) == 3 and (len(courant) <= 2 or g == "000"):
+            courant += g  # séparateur de milliers
+        else:
+            nombres.append(courant)
+            courant = g
+    nombres.append(courant)
+    return int(nombres[-1])
+
+
+def ressemblant(t_plat, seuil=0.75):
+    """Cherche, parmi les 3 premiers mots, le produit du carnet le plus ressemblant
+    (« bisssap » -> bissap, « thouraï » -> thiouraye). None si rien d'assez proche."""
+    mots = re.findall(r"[a-z]+", t_plat)[:3]
+    candidats = [m for m in mots if len(m) >= 3]
+    candidats += [a + b for a, b in zip(mots, mots[1:])]  # « pine wax » -> « pinewax »
+    meilleur, score = None, seuil
+    for c in candidats:
+        for p in PRODUITS:
+            r = difflib.SequenceMatcher(
+                None, c, sans_accents(p).replace(" ", "")
+            ).ratio()
+            if r >= score:
+                meilleur, score = p, r
+    return meilleur
+
+
 def extraire(texte):
     """Du texte transcrit, tirer produit, prix (F CFA) et unité. Ce qui manque reste None."""
     t = texte.lower().replace("’", "'")
@@ -158,6 +193,10 @@ def extraire(texte):
         if m:
             trouves.append((m.start(), -len(p), p))
     produit = min(trouves)[2] if trouves else None
+    if (
+        produit is None
+    ):  # mot mal entendu (« bisssap », « pinewax ») : le plus ressemblant
+        produit = ressemblant(t_plat)
     if produit is None:
         debut = re.split(r"[,.]|\d| à | a | mille | cent", t)[0]
         debut = re.split(r" de | du | des ", debut)[0].strip()
@@ -167,7 +206,7 @@ def extraire(texte):
     prix = None
     m = re.search(r"(\d[\d\s.]*)\s*(?:francs?|f\b|fcfa|cfa)", t)
     if m:
-        prix = int(re.sub(r"\D", "", m.group(1)))
+        prix = nombre_en_chiffres(m.group(1))
     else:
         m = re.search(r"((?:[a-zéè\-]+\s+){1,6})(?:francs?|fcfa|cfa)\b", t)
         if m:
