@@ -1,0 +1,10 @@
+{
+  "LambdaFunctionConfigurations": [
+    { "Id": "vision-jpg",  "LambdaFunctionArn": "arn:aws:lambda:eu-west-1:467551550645:function:jaay-vision", "Events": ["s3:ObjectCreated:*"],
+      "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "entrees/" }, { "Name": "suffix", "Value": ".jpg" } ] } } },
+    { "Id": "vision-jpeg", "LambdaFunctionArn": "arn:aws:lambda:eu-west-1:467551550645:function:jaay-vision", "Events": ["s3:ObjectCreated:*"],
+      "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "entrees/" }, { "Name": "suffix", "Value": ".jpeg" } ] } } },
+    { "Id": "vision-png",  "LambdaFunctionArn": "arn:aws:lambda:eu-west-1:467551550645:function:jaay-vision", "Events": ["s3:ObjectCreated:*"],
+      "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "entrees/" }, { "Name": "suffix", "Value": ".png" } ] } } }
+  ]
+}

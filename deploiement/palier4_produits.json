@@ -1,0 +1,154 @@
+{
+  "jaay-produits": [
+    {
+      "PutRequest": {
+        "Item": {
+          "id": {
+            "S": "p001"
+          },
+          "vendeuse": {
+            "S": "Awa"
+          },
+          "produit": {
+            "S": "Bissap séché"
+          },
+          "prix": {
+            "N": "1500"
+          },
+          "unite": {
+            "S": "kilo"
+          },
+          "photo": {
+            "S": "photos/bissap.jpg"
+          },
+          "rayon": {
+            "S": "épices"
+          },
+          "statut": {
+            "S": "publie"
+          }
+        }
+      }
+    },
+    {
+      "PutRequest": {
+        "Item": {
+          "id": {
+            "S": "p002"
+          },
+          "vendeuse": {
+            "S": "Fatou"
+          },
+          "produit": {
+            "S": "Mangues de Casamance"
+          },
+          "prix": {
+            "N": "1000"
+          },
+          "unite": {
+            "S": "kilo"
+          },
+          "photo": {
+            "S": "photos/mangues.jpg"
+          },
+          "rayon": {
+            "S": "fruits et légumes"
+          },
+          "statut": {
+            "S": "publie"
+          }
+        }
+      }
+    },
+    {
+      "PutRequest": {
+        "Item": {
+          "id": {
+            "S": "p003"
+          },
+          "vendeuse": {
+            "S": "Ndeye"
+          },
+          "produit": {
+            "S": "Pagne wax"
+          },
+          "prix": {
+            "N": "6000"
+          },
+          "unite": {
+            "S": "6 yards"
+          },
+          "photo": {
+            "S": "photos/wax.jpg"
+          },
+          "rayon": {
+            "S": "tissus"
+          },
+          "statut": {
+            "S": "publie"
+          }
+        }
+      }
+    },
+    {
+      "PutRequest": {
+        "Item": {
+          "id": {
+            "S": "p004"
+          },
+          "vendeuse": {
+            "S": "Khady"
+          },
+          "produit": {
+            "S": "Panier en osier"
+          },
+          "prix": {
+            "N": "4000"
+          },
+          "unite": {
+            "S": "pièce"
+          },
+          "photo": {
+            "S": "photos/panier.jpg"
+          },
+          "rayon": {
+            "S": "artisanat"
+          },
+          "statut": {
+            "S": "publie"
+          }
+        }
+      }
+    },
+    {
+      "PutRequest": {
+        "Item": {
+          "id": {
+            "S": "p005"
+          },
+          "vendeuse": {
+            "S": "Mariama"
+          },
+          "produit": {
+            "S": "Beurre de karité"
+          },
+          "prix": {
+            "N": "2000"
+          },
+          "unite": {
+            "S": "pot"
+          },
+          "photo": {
+            "S": "photos/karite.jpg"
+          },
+          "rayon": {
+            "S": "cosmétiques"
+          },
+          "statut": {
+            "S": "publie"
+          }
+        }
+      }
+    }
+  ]
+}

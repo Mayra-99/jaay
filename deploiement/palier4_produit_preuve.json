@@ -1,0 +1,26 @@
+{
+  "id": {
+    "S": "p006"
+  },
+  "vendeuse": {
+    "S": "Awa"
+  },
+  "produit": {
+    "S": "Ditakh frais"
+  },
+  "prix": {
+    "N": "2500"
+  },
+  "unite": {
+    "S": "kilo"
+  },
+  "photo": {
+    "S": "photos/ditakh.jpg"
+  },
+  "rayon": {
+    "S": "fruits et légumes"
+  },
+  "statut": {
+    "S": "publie"
+  }
+}
