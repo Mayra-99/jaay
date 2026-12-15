@@ -1,0 +1,18 @@
+Phrase	SoundsLike	IPA	DisplayAs
+bissap	bi-sap		bissap
+ditakh	di-tak		ditakh
+madd	mad		madd
+bouye	bou-ye		bouye
+thiouraye	tchou-raille		thiouraye
+thiakry	tcha-kri		thiakry
+wax	ouax		wax
+bazin	ba-zin		bazin
+Tilène	ti-lène		Tilène
+Sandaga	san-da-ga		Sandaga
+Colobane	co-lo-bane		Colobane
+Ziguinchor	zi-guin-chor		Ziguinchor
+Ouakam	oua-kam		Ouakam
+Pikine	pi-kine		Pikine
+Guédiawaye	gué-dia-ouaille		Guédiawaye
+Grand-Yoff	gran-yof		Grand-Yoff
+Parcelles-Assainies			Parcelles Assainies
