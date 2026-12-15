@@ -26,12 +26,15 @@ SEUIL_MODERATION = float(os.environ.get("SEUIL_MODERATION", "60"))  # prudence :
 # elles apparaissent sur presque toutes les photos et fausseraient le vote.
 CORRESPONDANCE = {
     "fruits et légumes": ["Fruit", "Vegetable", "Produce", "Mango", "Banana", "Orange", "Citrus Fruit",
-                          "Tomato", "Pepper", "Bell Pepper", "Onion", "Potato", "Sweet Potato", "Cabbage",
+                          "Tomato", "Bell Pepper", "Onion", "Potato", "Sweet Potato", "Cabbage",
                           "Lettuce", "Carrot", "Okra", "Eggplant", "Apple", "Lemon", "Lime", "Papaya",
                           "Pineapple", "Watermelon", "Melon", "Avocado", "Coconut", "Leafy Green Vegetable"],
     "épices": ["Spice", "Seasoning", "Herb", "Herbs", "Powder", "Dried Fruit", "Raisin", "Seed", "Grain",
                "Bean", "Nut", "Peanut", "Clove", "Cinnamon", "Ginger", "Chili", "Hibiscus", "Flower Petal",
-               "Turmeric", "Curry"],
+               "Turmeric", "Curry",
+               # Tâche 3 : au marché Tilène, la fleur vendue est le bissap (hibiscus séché) ;
+               # Rekognition l'a vu comme « Flower / Petal / Rose ». Le poivre vu comme « Pepper ».
+               "Flower", "Petal", "Pepper"],
     "tissus": ["Textile", "Fabric", "Clothing", "Apparel", "Pattern", "Scarf", "Shawl", "Dress", "Linen",
                "Velvet", "Silk", "Tie Dye", "Batik", "Quilt", "Rug"],
     "artisanat": ["Basket", "Woven", "Wicker", "Handicraft", "Craft", "Pottery", "Vase",
@@ -40,19 +43,26 @@ CORRESPONDANCE = {
     "cosmétiques": ["Cosmetics", "Bottle", "Lotion", "Cream", "Soap", "Perfume", "Lipstick", "Shampoo",
                     "Beauty", "Ointment", "Shea", "Jar", "Oil"],
 }
+# Tâche 3 : les étiquettes « catégorie » (Fruit, Vegetable, Produce) sont presque toujours là
+# dès qu'il y a un végétal : elles ne comptent que pour MOITIÉ. Un mot précis (Pepper, Mango…)
+# pèse donc plus que deux mots vagues. Constaté sur le poivre : Produce 96 + Vegetable 86 battait Pepper 86.
+POIDS_GENERIQUE = 0.5
+GENERIQUES = {"fruit", "vegetable", "produce"}
+
 # Inverser : étiquette -> rayon (une étiquette n'appartient qu'à un rayon)
 RAYON_DE = {etiq.lower(): rayon for rayon, etiquettes in CORRESPONDANCE.items() for etiq in etiquettes}
 
 
 def proposer_rayon(etiquettes):
-    """Additionne la confiance des étiquettes reconnues pour chaque rayon ; le plus fort gagne."""
+    """Additionne la confiance des étiquettes reconnues (mots vagues à moitié) ; le rayon le plus fort gagne."""
     scores = {}
     for e in etiquettes:
         noms = [e["Name"]] + [p["Name"] for p in e.get("Parents", [])]   # « Mango » a pour parent « Fruit »
         for nom in noms:
             rayon = RAYON_DE.get(nom.lower())
             if rayon:
-                scores[rayon] = scores.get(rayon, 0) + e["Confidence"]
+                poids = POIDS_GENERIQUE if nom.lower() in GENERIQUES else 1.0
+                scores[rayon] = scores.get(rayon, 0) + e["Confidence"] * poids
                 break                                                        # 1 vote par étiquette
     if not scores:
         return None, 0, scores
