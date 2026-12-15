@@ -1,0 +1,36 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LireLesPhotosDEntree",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::jaay-photos-2612/entrees/*"
+    },
+    {
+      "Sid": "RegarderAvecRekognition",
+      "Effect": "Allow",
+      "Action": [
+        "rekognition:DetectLabels",
+        "rekognition:DetectModerationLabels"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "CreerLaFicheBrouillon",
+      "Effect": "Allow",
+      "Action": "dynamodb:UpdateItem",
+      "Resource": "arn:aws:dynamodb:eu-west-1:*:table/jaay-produits"
+    },
+    {
+      "Sid": "EcrireSesPropresJournaux",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:eu-west-1:*:log-group:/aws/lambda/jaay-vision:*"
+    }
+  ]
+}
