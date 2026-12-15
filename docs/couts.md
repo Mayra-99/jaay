@@ -44,3 +44,11 @@ Lambda : 1 million d'appels et 400 000 Go-secondes gratuits par mois. Un appel a
 DynamoDB à la demande : 25 Go de stockage gratuits ; nos 6 produits pèsent moins de 2 Ko. Les lectures et écritures coûtent quelques millièmes de dollar pour toute la durée du projet.
 S3 entrees/ : quelques photos et vocaux de test, moins d'un centime par mois.
 Comparaison : EC2 = 12,68 $ par mois (≈ 7 680 F CFA), allumé même sans client ; Lambda + DynamoDB = quasi 0 $, payé seulement quand un client ou une vendeuse appelle.
+
+## Palier 5 · Rekognition
+
+**Coût d'une photo : 2 appels Rekognition (étiquettes + modération) × 0,001 $ = 0,002 $ ≈ 1,2 F CFA** (1 $ = 605,85 F CFA, BCEAO 3 déc). La Lambda vision et la mise à jour DynamoDB ajoutent moins d'un millième de dollar.
+
+- Nos tests du 15 déc : environ 23 photos → ≈ 0,05 $, pris sur les crédits de l'offre gratuite.
+- À l'échelle du marché : 40 vendeuses × 5 photos par jour × 30 jours = 6 000 photos → **≈ 12 $ par mois (≈ 7 300 F CFA)**.
+- Garde-fou : la notification ne se déclenche que sur `entrees/` et les formats `.jpg/.jpeg/.png` ; les vocaux ne coûtent rien à Rekognition.
