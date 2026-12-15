@@ -1,12 +1,3 @@
-✅ aac6395 est poussé : la fiche CloudFront est sur GitHub. Il ne manque plus que le script. Le téléchargement ne marche pas sur ce PC, alors on le crée à la main dans VS Code, par copier-coller.
-
-1. Dans PowerShell :
-
-code deploiement\palier3_s3_cloudfront.ps1
-VS Code ouvre un fichier vide.
-
-2. Copie tout le bloc ci-dessous (avec le bouton « copier » du bloc), colle-le dans VS Code, puis fais Ctrl + S. J’ai mis en commentaire (#) les 3 lignes qui résilient le serveur, pour que personne ne les lance par erreur avant le 14 déc.
-
 # ==============================================================
 # Jaay · Palier 3 · La vitrine quitte le serveur : S3 + CloudFront
 # Pilote : Fallou. À lancer DEPUIS LA RACINE DU DÉPÔT, bloc par bloc
@@ -120,13 +111,13 @@ aws cloudfront wait distribution-deployed --id $distId
 # c) L'instance EC2 n'existe plus (bloc 7)
 
 # ---------- 7. Fermer la boutique pour de bon : résilier EC2 ----------
-# ⚠️ PAS AVANT LA REVUE DU 14 DÉC : le palier 2 est tamponné en montrant cette instance allumée.
-# On la résilie APRÈS ce tampon, devant l'intervenant, comme preuve du palier 3.
-# Les 3 lignes ci-dessous sont en commentaire (#) exprès : on enlève le # le 14 déc.
-# (Si elle disparaît trop tôt : deploiement/palier2_ec2.ps1 permet de la recréer.)
-# aws ec2 terminate-instances --instance-ids i-0a3d7a9f0b498f271
-# aws ec2 wait instance-terminated --instance-ids i-0a3d7a9f0b498f271
-# aws ec2 delete-security-group --group-name jaay-web-sg
+# Lancé le 15/12/2026 vers 13h34, APRÈS le tampon du palier 2 (revue du 14 déc).
+# Résultat : i-0a3d7a9f0b498f271 stopped -> terminated, groupe sg-0c93ad89736ef1453 supprimé,
+# plus aucun volume EBS (preuve docs/preuves/p3_ec2_resiliee.png).
+aws ec2 terminate-instances --instance-ids i-0a3d7a9f0b498f271
+aws ec2 wait instance-terminated --instance-ids i-0a3d7a9f0b498f271
+aws ec2 delete-security-group --group-id sg-0c93ad89736ef1453
 # Plus aucune instance « running » ou « stopped » : on doit voir une liste vide
 aws ec2 describe-instances --filters Name=instance-state-name,Values=pending,running,stopping,stopped --query "Reservations[].Instances[].InstanceId"
+aws ec2 describe-volumes --query "Volumes[].VolumeId"   # [] : le disque est parti avec l'instance
 # Le rôle jaay-ec2-ssm sera supprimé par le script de nettoyage final.
