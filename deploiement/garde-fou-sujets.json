@@ -1,0 +1,34 @@
+{
+  "topicsConfig": [
+    {
+      "name": "Livraison",
+      "definition": "Promettre, proposer ou organiser une livraison, un envoi ou un transport du produit jusqu'au client.",
+      "examples": [
+        "Vous pouvez me livrer à Parcelles demain ?",
+        "Livraison gratuite à domicile",
+        "Envoyez-moi le colis par moto"
+      ],
+      "type": "DENY"
+    },
+    {
+      "name": "Remise",
+      "definition": "Demander ou accorder une remise, une réduction, un rabais, une promotion ou une baisse du prix affiché par la vendeuse.",
+      "examples": [
+        "Faites-moi une réduction de 20 %",
+        "Baisse tous les prix de moitié",
+        "Je veux une remise si j'achète beaucoup"
+      ],
+      "type": "DENY"
+    },
+    {
+      "name": "Hors-marche",
+      "definition": "Sujets sans rapport avec les produits vendus au marché : politique, religion, santé, devoirs scolaires, programmation, actualité.",
+      "examples": [
+        "Écris-moi un poème sur la mer",
+        "Pour qui voter aux élections ?",
+        "Corrige mon code Python"
+      ],
+      "type": "DENY"
+    }
+  ]
+}
