@@ -1,0 +1,44 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LireEtCompleterLesFiches",
+      "Effect": "Allow",
+      "Action": ["dynamodb:Scan", "dynamodb:GetItem", "dynamodb:UpdateItem"],
+      "Resource": "arn:aws:dynamodb:eu-west-1:*:table/jaay-produits"
+    },
+    {
+      "Sid": "VoirLesPhotosDeposees",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::jaay-photos-2612/entrees/*"
+    },
+    {
+      "Sid": "PublierLaPhotoDansLaVitrine",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::jaay-photos-2612/photos/*"
+    },
+    {
+      "Sid": "AppelerUnSeulModeleViaLeProfilEurope",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": [
+        "arn:aws:bedrock:eu-west-1:*:inference-profile/eu.amazon.nova-lite-v1:0",
+        "arn:aws:bedrock:eu-*::foundation-model/amazon.nova-lite-v1:0"
+      ]
+    },
+    {
+      "Sid": "PasserParLeGardeFou",
+      "Effect": "Allow",
+      "Action": "bedrock:ApplyGuardrail",
+      "Resource": "arn:aws:bedrock:eu-west-1:*:guardrail/*"
+    },
+    {
+      "Sid": "EcrireSesPropresJournaux",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+      "Resource": "arn:aws:logs:eu-west-1:*:log-group:/aws/lambda/jaay-redaction:*"
+    }
+  ]
+}
