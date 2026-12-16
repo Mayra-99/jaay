@@ -1,0 +1,32 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LireLeCatalogueSeulement",
+      "Effect": "Allow",
+      "Action": "dynamodb:Scan",
+      "Resource": "arn:aws:dynamodb:eu-west-1:*:table/jaay-produits"
+    },
+    {
+      "Sid": "AppelerUnSeulModeleViaLeProfilEurope",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": [
+        "arn:aws:bedrock:eu-west-1:*:inference-profile/eu.amazon.nova-lite-v1:0",
+        "arn:aws:bedrock:eu-*::foundation-model/amazon.nova-lite-v1:0"
+      ]
+    },
+    {
+      "Sid": "PasserParLeGardeFou",
+      "Effect": "Allow",
+      "Action": "bedrock:ApplyGuardrail",
+      "Resource": "arn:aws:bedrock:eu-west-1:*:guardrail/*"
+    },
+    {
+      "Sid": "EcrireSesPropresJournaux",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+      "Resource": "arn:aws:logs:eu-west-1:*:log-group:/aws/lambda/jaay-assistant:*"
+    }
+  ]
+}

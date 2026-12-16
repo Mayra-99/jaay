@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jaay · Demander au marché</title>
+  <style>
+    body { font-family: sans-serif; margin: 0; background: #fff8ef; color: #222; }
+    header { background: #e07a1f; color: #fff; padding: 16px; text-align: center; }
+    header a { color: #fff; }
+    #discussion { max-width: 640px; margin: 0 auto; padding: 12px; }
+    .bulle { padding: 10px 12px; border-radius: 12px; margin: 8px 0; max-width: 85%; white-space: pre-wrap; }
+    .client { background: #ffe1c2; margin-left: auto; }
+    .jaay { background: #fff; box-shadow: 0 1px 4px #0002; }
+    .garde { border-left: 4px solid #b00020; }
+    .info { font-size: 12px; color: #666; margin-top: 4px; }
+    form { display: flex; gap: 8px; max-width: 640px; margin: 0 auto; padding: 12px; }
+    input { flex: 1; padding: 10px; font-size: 16px; }
+    button { padding: 10px 14px; font-size: 16px; border: 0; border-radius: 6px; background: #e07a1f; color: #fff; }
+  </style>
+</head>
+<body>
+  <header><h1>Demander au marché</h1>
+    <p>Posez votre question sur les produits en vitrine.</p>
+    <p><a href="index.html">Voir la vitrine</a></p></header>
+  <div id="discussion">
+    <div class="bulle jaay">Bonjour ! Je connais les produits publiés par les vendeuses de Tilène. Que cherchez-vous ?</div>
+  </div>
+  <form id="formulaire">
+    <input id="question" maxlength="300" placeholder="Ex. : Avez-vous du bissap ?" autocomplete="off">
+    <button>Envoyer</button>
+  </form>
+
+  <script>
+    // L'adresse de la Lambda « assistant » (URL de fonction). Ce n'est pas un secret.
+    const URL_ASSISTANT = "https://3hk7vuzemcxogjvutn7oz427em0kzmzr.lambda-url.eu-west-1.on.aws/";
+    const discussion = document.getElementById("discussion");
+
+    function bulle(texte, classe, info) {       // textContent = la réponse ne peut pas injecter de HTML
+      const b = document.createElement("div");
+      b.className = "bulle " + classe;
+      b.textContent = texte;
+      if (info) { const i = document.createElement("div"); i.className = "info"; i.textContent = info; b.append(i); }
+      discussion.append(b);
+      b.scrollIntoView({ behavior: "smooth" });
+      return b;
+    }
+
+    document.getElementById("formulaire").onsubmit = async (e) => {
+      e.preventDefault();
+      const champ = document.getElementById("question");
+      const question = champ.value.trim();
+      if (!question) return;
+      champ.value = "";
+      bulle(question, "client");
+      const attente = bulle("…", "jaay");
+      try {
+        const rep = await fetch(URL_ASSISTANT, {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ question })
+        });
+        const r = await rep.json();
+        attente.remove();
+        if (!rep.ok) { bulle(r.erreur || "Service indisponible.", "jaay garde"); return; }
+        bulle(r.reponse, r.bloque ? "jaay garde" : "jaay",
+              r.bloque ? "Réponse filtrée par le garde-fou" : undefined);
+      } catch (err) {
+        attente.remove();
+        bulle("Le service ne répond pas pour le moment.", "jaay garde");
+      }
+    };
+  </script>
+</body>
+</html>
