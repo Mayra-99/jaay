@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jaay · Bureau de la vendeuse</title>
+  <style>
+    body { font-family: sans-serif; margin: 0; background: #fff8ef; color: #222; }
+    header { background: #e07a1f; color: #fff; padding: 16px; text-align: center; }
+    header a { color: #fff; }
+    #acces, #etat { text-align: center; padding: 12px; }
+    #acces input { padding: 8px; font-size: 16px; }
+    button { padding: 8px 12px; font-size: 15px; border: 0; border-radius: 6px; cursor: pointer; }
+    .ia { background: #2d6cdf; color: #fff; }
+    .publier { background: #1f8a3b; color: #fff; }
+    main { display: grid; gap: 12px; padding: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+    .fiche { background: #fff; border-radius: 10px; padding: 12px; box-shadow: 0 1px 4px #0002; }
+    .fiche img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: #eee; }
+    label { display: block; font-size: 13px; color: #555; margin-top: 8px; }
+    input, textarea { width: 100%; box-sizing: border-box; padding: 6px; font-size: 15px; }
+    textarea { min-height: 90px; }
+    .alerte { color: #b00020; font-weight: bold; }
+    .info { font-size: 13px; color: #555; }
+    .ok { color: #1f8a3b; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <header><h1>Bureau de la vendeuse</h1>
+    <p>Relisez vos fiches. L'IA propose un texte, <b>vous</b> décidez de publier.</p>
+    <p><a href="index.html">Voir la vitrine</a></p></header>
+  <div id="acces">
+    <input id="code" type="password" placeholder="Code vendeuse" autocomplete="off">
+    <button id="charger">Voir mes brouillons</button>
+  </div>
+  <p id="etat"></p>
+  <main id="fiches"></main>
+
+  <script>
+    // L'adresse de la Lambda « rédaction ». Ce n'est pas un secret : sans le code, elle répond 403.
+    const URL_REDACTION = "https://65cpec3kdc3v34opyg7d76cn7m0wxdrx.lambda-url.eu-west-1.on.aws/";
+    let code = "";                       // gardé en mémoire de la page seulement (rien dans le navigateur)
+
+    function el(balise, texte, classe) {   // textContent = pas d'injection HTML
+      const e = document.createElement(balise);
+      if (texte !== undefined) e.textContent = texte;
+      if (classe) e.className = classe;
+      return e;
+    }
+    function champ(carte, nom, valeur, multiligne) {
+      carte.append(el("label", nom));
+      const e = document.createElement(multiligne ? "textarea" : "input");
+      e.value = valeur ?? "";
+      carte.append(e);
+      return e;
+    }
+    async function appeler(action, extra) {  // toutes les actions : POST JSON avec le code
+      const rep = await fetch(URL_REDACTION, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action, code, ...extra })
+      });
+      const donnees = await rep.json();
+      if (!rep.ok) throw new Error(donnees.erreur || ("code " + rep.status));
+      return donnees;
+    }
+
+    function afficher(f) {
+      const carte = el("div", undefined, "fiche");
+      if (f.photo_url) { const img = el("img"); img.src = f.photo_url; img.alt = f.produit || "photo"; carte.append(img); }
+      else carte.append(el("p", "Pas encore de photo", "info"));
+      carte.append(el("p", "Dépôt " + f.id + " · rayon : " + (f.rayon || "à préciser"), "info"));
+      if (f.transcription) carte.append(el("p", "Vocal : « " + f.transcription + " »", "info"));
+      if (f.signalement) carte.append(el("p", "⚠ " + f.signalement, "alerte"));
+      const produit = champ(carte, "Produit", f.produit);
+      const prix = champ(carte, "Prix (F CFA)", f.prix);
+      const unite = champ(carte, "Unité (kilo, tas, pièce…)", f.unite);
+      const vendeuse = champ(carte, "Vendeuse", f.vendeuse);
+      const description = champ(carte, "Description (proposée par l'IA, à relire)", f.description_proposee, true);
+      const message = el("p", "", "info");
+      const boutonIA = el("button", "✍ Proposer une description (IA)", "ia");
+      const boutonPublier = el("button", "✔ Publier", "publier");
+      boutonIA.onclick = async () => {
+        message.textContent = "L'écrivain public réfléchit…";
+        try {
+          const r = await appeler("rediger", { id: f.id });
+          if (r.bloque) { message.textContent = "Garde-fou : " + r.message; message.className = "alerte"; return; }
+          description.value = r.description;
+          message.className = "info";
+          message.textContent = "Proposition reçue (" + r.cout.fcfa + " F CFA). Relisez et corrigez avant de publier.";
+        } catch (err) { message.textContent = "Erreur : " + err.message; message.className = "alerte"; }
+      };
+      boutonPublier.onclick = async () => {
+        if (!confirm("Publier « " + produit.value + " » à " + prix.value + " F le " + unite.value + " ?")) return;
+        try {
+          await appeler("publier", { id: f.id, produit: produit.value, prix: prix.value, unite: unite.value,
+                                     vendeuse: vendeuse.value, description: description.value });
+          message.textContent = "Publié ! Le produit est maintenant dans la vitrine.";
+          message.className = "ok";
+          boutonIA.disabled = boutonPublier.disabled = true;
+        } catch (err) { message.textContent = "Refusé : " + err.message; message.className = "alerte"; }
+      };
+      const boutons = el("p"); boutons.append(boutonIA, " ", boutonPublier);
+      carte.append(boutons, message);
+      return carte;
+    }
+
+    document.getElementById("charger").onclick = async () => {
+      code = document.getElementById("code").value.trim();
+      const etat = document.getElementById("etat");
+      const zone = document.getElementById("fiches");
+      etat.textContent = "Chargement…";
+      try {
+        const { brouillons } = await appeler("lister", {});
+        zone.innerHTML = "";
+        brouillons.forEach(f => zone.append(afficher(f)));
+        etat.textContent = brouillons.length + " fiche(s) en attente de votre validation";
+      } catch (err) { etat.textContent = "Accès refusé ou service indisponible (" + err.message + ")."; }
+    };
+  </script>
+</body>
+</html>
