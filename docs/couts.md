@@ -7,6 +7,7 @@ Budget total : 10 $ · Taux utilisé : 1 $ = 605,85 F CFA (BCEAO, 3 déc. 2026)
 - **Plan gratuit** (« Free plan ») confirmé dans la console : 182 jours restants, fin le 11/06/2027 ou dès que les crédits sont épuisés.
 - **Crédits : 120 $ disponibles, 0 $ utilisé** : 100 $ de bienvenue (AWS Free Tier) + 20 $ gagnés en créant le budget (activité « Explore AWS: Set up a cost budget using AWS Budgets »).
 - En plan gratuit, quand les crédits sont épuisés, AWS **ferme l'accès au lieu de débiter la carte**.
+- **Mise à jour du 15/12/2026 :** Transcribe refusait de fonctionner en plan gratuit (`SubscriptionRequiredException`). may, titulaire du compte, l'a passé au **plan payant** ; les crédits restants sont conservés et utilisés en premier. Le budget de 10 $ (alerte AWS Budgets) reste notre limite.
 - Les crédits ne changent pas la règle du projet : **10 $ maximum**, comptés comme si on payait. Le tableau ci-dessous donne donc les prix catalogue, sans crédits.
 
 | Palier | Ressource                                    | Mode de facturation | Coût estimé ($) | Coût estimé (F CFA) | Coût réel ($) |
@@ -18,6 +19,10 @@ Budget total : 10 $ · Taux utilisé : 1 $ = 605,85 F CFA (BCEAO, 3 déc. 2026)
 | 2      | Volume EBS gp3 8 Go (0,088 $/Go/mois)        | au Go par mois      | 0,70            | 427                 |               |
 | 3      | S3 : 2 compartiments, ≈ 230 Ko (0,023 $/Go/mois) | au Go par mois | < 0,01 | < 6 | |
 | 3      | CloudFront (offre gratuite : 1 To et 10 millions de requêtes par mois) | au Go livré | 0 | 0 | |
+| 4      | Lambda catalogue + dépôt, DynamoDB à la demande | à l'appel | ≈ 0 | ≈ 0 | |
+| 5      | Rekognition (2 appels par photo × 0,001 $), ≈ 23 photos de test | à l'image | ≈ 0,05 | ≈ 30 | |
+| 6      | Transcribe (0,006 $/min), ≈ 4 min de vocaux de test | à la seconde | ≈ 0,03 | ≈ 18 | |
+| 7      | Bedrock Nova Lite + garde-fou, ≈ 25 appels de test | au jeton / au texte | < 0,02 | < 12 | |
 
 **Total dépensé à ce jour :** 0 $
 
@@ -37,7 +42,8 @@ Prix catalogue AWS en Irlande (eu-west-1), sans crédits gratuits, 730 heures pa
 
 On ne paie plus une machine allumée, seulement ce qui est stocké et livré.
 
-Palier 4 · Lambda + DynamoDB
+## Palier 4 · Lambda + DynamoDB
+
 Coût du palier 4 : ≈ 0 $. On ne paie qu'à l'appel, et nos volumes restent dans l'offre gratuite permanente.
 
 Lambda : 1 million d'appels et 400 000 Go-secondes gratuits par mois. Un appel au catalogue dure moins d'une seconde avec 128 Mo.
@@ -52,6 +58,7 @@ Comparaison : EC2 = 12,68 $ par mois (≈ 7 680 F CFA), allumé même sans clien
 - Nos tests du 15 déc : environ 23 photos → ≈ 0,05 $, pris sur les crédits de l'offre gratuite.
 - À l'échelle du marché : 40 vendeuses × 5 photos par jour × 30 jours = 6 000 photos → **≈ 12 $ par mois (≈ 7 300 F CFA)**.
 - Garde-fou : la notification ne se déclenche que sur `entrees/` et les formats `.jpg/.jpeg/.png` ; les vocaux ne coûtent rien à Rekognition.
+
 ## Palier 6 · Transcribe
 
 ### Coût d'un vocal
@@ -71,3 +78,35 @@ Comparaison : EC2 = 12,68 $ par mois (≈ 7 680 F CFA), allumé même sans clien
 ### Garde-fou technique
 > La notification S3 ne se déclenche **que** sur le préfixe `entrees/` (formats audio) et sur `transcriptions/*.json`. **Une photo ne lance jamais Amazon Transcribe.**
 
+## Palier 7 · Bedrock (Nova Lite) + garde-fou
+
+Bedrock compte des **jetons** (morceaux de mots). Chaque Lambda calcule le coût de CHAQUE appel à partir des jetons comptés par AWS (`usage`) et l'écrit dans son journal CloudWatch.
+Prix utilisés : Nova Lite 0,00006 $ / 1 000 jetons lus et 0,00024 $ / 1 000 jetons écrits ; garde-fou 0,15 $ / 1 000 unités de texte (1 unité = 1 000 caractères) **par politique** (nous en avons 2 : filtres de contenu et sujets interdits). 1 $ = 605,85 F CFA (BCEAO 3 déc).
+
+### Coûts mesurés le 16/12/2026
+
+| Appel | Jetons lus / écrits (mesurés) | Modèle | Garde-fou | Total |
+| :--- | :--- | :--- | :--- | :--- |
+| Bonjour au modèle (test d'accès) | 14 / 10 | 0,002 F | — | **0,002 F CFA** |
+| **1 description** (rédaction, avec-01 bissap) | 261 / 98 | **0,024 F** | ≈ 0,36 F (entrée + sortie) | **≈ 0,38 F CFA** |
+| **1 réponse** (assistant, moyenne des 7 réponses non bloquées) | ≈ 450 / 40 | **0,018 à 0,027 F** (moyenne 0,018 F sur 10) | ≈ 0,36 F | **≈ 0,38 F CFA** |
+| Question bloquée (livraison, remise, injection) | 0 / 0 | **0 F** | ≈ 0,18 F (entrée seulement) | **≈ 0,18 F CFA** |
+
+**Ce qu'on apprend :** le garde-fou coûte environ **15 fois plus que le modèle**. C'est le prix de la sécurité. Une question piège ne coûte rien en modèle : elle est arrêtée avant.
+
+### À l'échelle du marché
+- 40 vendeuses × 5 descriptions par jour × 30 jours = 6 000 descriptions → ≈ 3,8 $ par mois (≈ 2 300 F CFA).
+- 1 000 questions de clients par jour × 30 jours = 30 000 réponses → ≈ 19 $ par mois (≈ 11 500 F CFA), dont ≈ 18 $ de garde-fou.
+- Leviers d'économie : garder seulement le filtre anti-injection sur l'assistant ; limiter le nombre de questions par visiteur.
+
+### Garde-fous budget
+- `maxTokens` 200 (description) et 250 (réponse) : une réponse ne peut pas s'emballer.
+- Question de plus de 300 caractères refusée AVANT Bedrock (0 $).
+- La rédaction exige le code vendeuse : un inconnu ne peut pas faire tourner le modèle.
+- Tests du palier 7 (16/12) : environ 25 appels → moins de 0,02 $, pris sur les crédits.
+
+## Bilan final (à compléter par may après le nettoyage)
+
+- Total dépensé selon l'Explorateur de coûts (déc. 2026) : **____ $** (≈ ____ F CFA), dont ____ $ pris sur les crédits.
+- Budget 10 $ respecté : ☐ oui · capture : `docs/preuves/fin_facture.png`
+- Recopier le coût réel de chaque ligne dans la colonne « Coût réel ($) » du tableau en haut de ce fichier.
