@@ -2,119 +2,263 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Jaay · Bureau de la vendeuse</title>
-  <style>
-    body { font-family: sans-serif; margin: 0; background: #fff8ef; color: #222; }
-    header { background: #e07a1f; color: #fff; padding: 16px; text-align: center; }
-    header a { color: #fff; }
-    #acces, #etat { text-align: center; padding: 12px; }
-    #acces input { padding: 8px; font-size: 16px; }
-    button { padding: 8px 12px; font-size: 15px; border: 0; border-radius: 6px; cursor: pointer; }
-    .ia { background: #2d6cdf; color: #fff; }
-    .publier { background: #1f8a3b; color: #fff; }
-    main { display: grid; gap: 12px; padding: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-    .fiche { background: #fff; border-radius: 10px; padding: 12px; box-shadow: 0 1px 4px #0002; }
-    .fiche img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: #eee; }
-    label { display: block; font-size: 13px; color: #555; margin-top: 8px; }
-    input, textarea { width: 100%; box-sizing: border-box; padding: 6px; font-size: 15px; }
-    textarea { min-height: 90px; }
-    .alerte { color: #b00020; font-weight: bold; }
-    .info { font-size: 13px; color: #555; }
-    .ok { color: #1f8a3b; font-weight: bold; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#10142e">
+  <title>Jaay · Mes fiches</title>
+  <link rel="stylesheet" href="jaay.css">
 </head>
-<body>
-  <header><h1>Bureau de la vendeuse</h1>
-    <p>Relisez vos fiches. L'IA propose un texte, <b>vous</b> décidez de publier.</p>
-    <p><a href="index.html">Voir la vitrine</a></p></header>
-  <div id="acces">
-    <input id="code" type="password" placeholder="Code vendeuse" autocomplete="off">
-    <button id="charger">Voir mes brouillons</button>
-  </div>
-  <p id="etat"></p>
-  <main id="fiches"></main>
+<body class="espace-vendeuse page-fiches">
+  <header class="bandeau">
+    <div class="dedans">
+      <a class="logo" href="depot.html" aria-label="Jaay, espace vendeuse">Jaay<i>.</i></a>
+      <span class="espace">Espace vendeuse</span>
+      <a class="quitter" href="index.html" data-quitter><span data-icone="sortie" data-classe="ico-petit"></span>Quitter</a>
+    </div>
+  </header>
 
+  <div id="acces"></div>
+
+  <main class="colonne ecran" id="contenu" hidden>
+    <div class="tete">
+      <h1 class="titre">Mes fiches</h1>
+      <button type="button" class="icone-btn" id="actualiser" aria-label="Actualiser la liste"><span data-icone="actualiser"></span></button>
+    </div>
+    <p class="compteur"><span class="pastille pastille-indigo" id="compteur" aria-live="polite">Chargement…</span></p>
+    <p class="message" id="etat" aria-live="polite"></p>
+    <div id="fiches"></div>
+  </main>
+
+  <nav class="barre-bas" aria-label="Espace vendeuse">
+    <div class="dedans">
+      <a class="onglet" href="depot.html"><span data-icone="plus"></span>Ajouter</a>
+      <a class="onglet" href="validation.html" aria-current="page"><span data-icone="fiches"></span>Mes fiches</a>
+    </div>
+  </nav>
+
+  <script src="jaay.js"></script>
   <script>
     // L'adresse de la Lambda « rédaction ». Ce n'est pas un secret : sans le code, elle répond 403.
     const URL_REDACTION = "https://65cpec3kdc3v34opyg7d76cn7m0wxdrx.lambda-url.eu-west-1.on.aws/";
-    let code = "";                       // gardé en mémoire de la page seulement (rien dans le navigateur)
+    const { el, icone, tuile, prix, majuscule, toast, confirmer } = Jaay;
+    const zone = document.getElementById("fiches");
+    const etat = document.getElementById("etat");
+    const compteur = document.getElementById("compteur");
+    let aValider = 0;
 
-    function el(balise, texte, classe) {   // textContent = pas d'injection HTML
-      const e = document.createElement(balise);
-      if (texte !== undefined) e.textContent = texte;
-      if (classe) e.className = classe;
-      return e;
-    }
-    function champ(carte, nom, valeur, multiligne) {
-      carte.append(el("label", nom));
-      const e = document.createElement(multiligne ? "textarea" : "input");
-      e.value = valeur ?? "";
-      carte.append(e);
-      return e;
-    }
-    async function appeler(action, extra) {  // toutes les actions : POST JSON avec le code
+    class CodeRefuse extends Error {}
+
+    async function appeler(action, extra) {  // toutes les actions : POST JSON avec le code (envoyé à cette seule fonction)
       const rep = await fetch(URL_REDACTION, {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action, code, ...extra })
+        body: JSON.stringify({ action, code: Jaay.code.lire(), ...extra })
       });
       const donnees = await rep.json();
+      if (rep.status === 403) throw new CodeRefuse(donnees.erreur || "code vendeuse incorrect");
       if (!rep.ok) throw new Error(donnees.erreur || ("code " + rep.status));
       return donnees;
     }
 
-    function afficher(f) {
-      const carte = el("div", undefined, "fiche");
-      if (f.photo_url) { const img = el("img"); img.src = f.photo_url; img.alt = f.produit || "photo"; carte.append(img); }
-      else carte.append(el("p", "Pas encore de photo", "info"));
-      carte.append(el("p", "Dépôt " + f.id + " · rayon : " + (f.rayon || "à préciser"), "info"));
-      if (f.transcription) carte.append(el("p", "Vocal : « " + f.transcription + " »", "info"));
-      if (f.signalement) carte.append(el("p", "⚠ " + f.signalement, "alerte"));
-      const produit = champ(carte, "Produit", f.produit);
-      const prix = champ(carte, "Prix (F CFA)", f.prix);
-      const unite = champ(carte, "Unité (kilo, tas, pièce…)", f.unite);
-      const vendeuse = champ(carte, "Vendeuse", f.vendeuse);
-      const description = champ(carte, "Description (proposée par l'IA, à relire)", f.description_proposee, true);
-      const message = el("p", "", "info");
-      const boutonIA = el("button", "✍ Proposer une description (IA)", "ia");
-      const boutonPublier = el("button", "✔ Publier", "publier");
+    function majCompteur() {
+      compteur.textContent = "À valider : " + aValider;
+    }
+    function dire(zoneMsg, texte, genre) { zoneMsg.className = "message " + genre; zoneMsg.textContent = texte; }
+
+    function champ(parent, nom, valeur, options) {
+      const id = "c" + Math.random().toString(36).slice(2, 9);
+      const bloc = el("div", undefined, options && options.plein ? "plein" : "");
+      const lab = el("label", nom, "etiquette"); lab.htmlFor = id;
+      const e = el("input", undefined, "champ");
+      e.id = id; e.value = valeur ?? "";
+      if (options && options.nombre) { e.inputMode = "numeric"; }
+      if (options && options.max) e.maxLength = options.max;
+      bloc.append(lab, e);
+      parent.append(bloc);
+      return e;
+    }
+
+    // Replier une carte en fondu puis la retirer
+    function replier(carte) {
+      carte.style.height = carte.offsetHeight + "px";
+      requestAnimationFrame(() => {
+        carte.style.height = "0px"; carte.style.opacity = "0"; carte.style.paddingTop = carte.style.paddingBottom = "0px"; carte.style.marginTop = "-14px";
+      });
+      const fin = () => carte.remove();
+      carte.addEventListener("transitionend", e => { if (e.propertyName === "height") fin(); });
+      setTimeout(fin, 700);                                  // au cas où (mouvement réduit)
+    }
+
+    function afficher(f, i) {
+      const carte = el("article", undefined, "carte fiche apparait");
+      carte.style.animationDelay = Math.min(i, 8) * 70 + "ms";
+
+      // En-tête : vignette, prix, produit, unité · rayon, statut
+      const tete = el("div", undefined, "fiche-tete");
+      const resume = el("div", undefined, "resume");
+      const lePrix = el("div", f.prix ? prix(f.prix) : "Prix à préciser", "prix");
+      const nom = el("div", f.produit ? majuscule(f.produit) : "Produit à préciser", "nom");
+      const details = el("div", (f.unite ? "le " + f.unite : "unité à préciser") + " · " + (f.rayon || "rayon à préciser"), "details");
+      const statut = el("span", f.signalement ? "À compléter" : "Prêt à relire", "pastille " + (f.signalement ? "pastille-jaune" : "pastille-indigo"));
+      resume.append(lePrix, nom, details, statut);
+      tete.append(tuile(f.rayon, f.photo_url || "", f.produit || "photo du dépôt"), resume);
+      carte.append(tete);
+
+      if (f.signalement) {
+        const s = el("div", undefined, "message attention signal");
+        s.append(icone("alerte"), el("span", f.signalement));
+        carte.append(s);
+      }
+      if (f.transcription) carte.append(el("p", "Vocal : « " + f.transcription + " »", "vocal"));
+      carte.append(el("p", "Dépôt " + f.id, "vocal"));
+
+      // Texte proposé par l'IA (lecture seule, « Modifier » le rend éditable)
+      const ia = el("div", undefined, "bloc-ia");
+      const ligne = el("div", undefined, "ligne");
+      const idTexte = "t" + Math.random().toString(36).slice(2, 9);
+      const lab = el("label", "Texte proposé par l'IA", "etiquette"); lab.htmlFor = idTexte;
+      const modifierTexte = el("button", "Modifier", "btn-lien"); modifierTexte.type = "button";
+      ligne.append(lab, modifierTexte);
+      const description = el("textarea", undefined, "champ");
+      description.id = idTexte; description.maxLength = 600; description.readOnly = true;
+      description.value = f.description_proposee || "";
+      description.placeholder = "Pas encore de texte. Appuyez sur « Proposer une description (IA) », ou écrivez-le vous-même.";
+      modifierTexte.onclick = () => {
+        description.readOnly = !description.readOnly;
+        modifierTexte.textContent = description.readOnly ? "Modifier" : "Terminé";
+        if (!description.readOnly) description.focus();
+      };
+      ia.append(ligne, description);
+      carte.append(ia);
+
+      // Panneau « Modifier les informations » : produit, prix, unité, vendeuse
+      const manque = !f.produit || !f.prix || !f.unite || !f.vendeuse;
+      const ouvrir = el("button", undefined, "btn-lien panneau-btn"); ouvrir.type = "button";
+      const panneau = el("div", undefined, "panneau");
+      panneau.id = "p" + Math.random().toString(36).slice(2, 9);
+      ouvrir.setAttribute("aria-controls", panneau.id);
+      const produit = champ(panneau, "Produit", f.produit, { plein: true, max: 60 });
+      const lePrixChamp = champ(panneau, "Prix (F CFA)", f.prix, { nombre: true });
+      const unite = champ(panneau, "Unité", f.unite, { max: 30 });
+      const vendeuse = champ(panneau, "Vendeuse", f.vendeuse, { plein: true, max: 40 });
+      function basculer(ouvert) {
+        panneau.hidden = !ouvert;
+        ouvrir.setAttribute("aria-expanded", String(ouvert));
+        ouvrir.replaceChildren(icone("crayon", "ico-petit"), el("span", ouvert ? "Masquer les informations" : "Modifier produit, prix, unité, vendeuse"));
+      }
+      basculer(manque);                               // ouvert d'office s'il manque quelque chose
+      ouvrir.onclick = () => basculer(panneau.hidden);
+      carte.append(ouvrir, panneau);
+
+      const message = el("p", "", "message");
+      message.setAttribute("aria-live", "polite");
+      const actions = el("div", undefined, "actions");
+      const boutonIA = el("button", undefined, "btn btn-bloc"); boutonIA.type = "button";
+      boutonIA.append(icone("etincelle"), el("span", "Proposer une description (IA)"));
+      const boutonPublier = el("button", "Publier", "btn btn-principal btn-bloc"); boutonPublier.type = "button";
+      actions.append(boutonIA, boutonPublier);
+      carte.append(message, actions);
+
       boutonIA.onclick = async () => {
-        message.textContent = "L'écrivain public réfléchit…";
+        boutonIA.disabled = true;
+        boutonIA.replaceChildren(el("span", undefined, "roue"), el("span", "L'IA écrit…"));
+        dire(message, "L'IA prépare un texte…", "info");
         try {
           const r = await appeler("rediger", { id: f.id });
-          if (r.bloque) { message.textContent = "Garde-fou : " + r.message; message.className = "alerte"; return; }
+          if (r.bloque) { dire(message, "Garde-fou : " + r.message, "erreur"); return; }
           description.value = r.description;
-          message.className = "info";
-          message.textContent = "Proposition reçue (" + r.cout.fcfa + " F CFA). Relisez et corrigez avant de publier.";
-        } catch (err) { message.textContent = "Erreur : " + err.message; message.className = "alerte"; }
+          dire(message, "Texte proposé (" + String(r.cout.fcfa).replace(".", ",") + " F CFA). Relisez-le et corrigez-le : l'IA peut inventer.", "info");
+        } catch (err) {
+          if (err instanceof CodeRefuse) return codeRefuse();
+          dire(message, "Erreur : " + err.message, "erreur");
+        } finally {
+          boutonIA.disabled = false;
+          boutonIA.replaceChildren(icone("etincelle"), el("span", "Proposer une description (IA)"));
+        }
       };
+
       boutonPublier.onclick = async () => {
-        if (!confirm("Publier « " + produit.value + " » à " + prix.value + " F le " + unite.value + " ?")) return;
+        const vides = [[produit, "le produit"], [lePrixChamp, "le prix"], [unite, "l'unité"], [vendeuse, "la vendeuse"]]
+          .filter(([c]) => !c.value.trim()).map(([, n]) => n);
+        if (!description.value.trim()) vides.push("la description");
+        if (vides.length) { basculer(true); dire(message, "À compléter avant de publier : " + vides.join(", ") + ".", "attention"); return; }
+        const ok = await confirmer("Publier « " + produit.value + " » ?",
+          "À " + lePrixChamp.value + " F le " + unite.value + ". Le produit sera visible par tous dans la vitrine.", "Publier");
+        if (!ok) return;
+        boutonPublier.disabled = boutonIA.disabled = true;
+        boutonPublier.replaceChildren(el("span", undefined, "roue"), el("span", "Publication…"));
+        dire(message, "", "");
         try {
-          await appeler("publier", { id: f.id, produit: produit.value, prix: prix.value, unite: unite.value,
+          await appeler("publier", { id: f.id, produit: produit.value, prix: lePrixChamp.value, unite: unite.value,
                                      vendeuse: vendeuse.value, description: description.value });
-          message.textContent = "Publié ! Le produit est maintenant dans la vitrine.";
-          message.className = "ok";
-          boutonIA.disabled = boutonPublier.disabled = true;
-        } catch (err) { message.textContent = "Refusé : " + err.message; message.className = "alerte"; }
+          boutonPublier.className = "btn btn-succes btn-bloc";
+          boutonPublier.replaceChildren(icone("coche"), el("span", "Publié"));
+          toast("« " + produit.value + " » est en vitrine");
+          Jaay.confettis(boutonPublier);
+          aValider = Math.max(0, aValider - 1); majCompteur();
+          setTimeout(() => { replier(carte); if (!aValider) setTimeout(vide, 450); }, 900);
+        } catch (err) {
+          if (err instanceof CodeRefuse) return codeRefuse();
+          dire(message, "Refusé : " + err.message, "erreur");
+          boutonPublier.disabled = boutonIA.disabled = false;
+          boutonPublier.replaceChildren(el("span", "Publier"));
+        }
       };
-      const boutons = el("p"); boutons.append(boutonIA, " ", boutonPublier);
-      carte.append(boutons, message);
       return carte;
     }
 
-    document.getElementById("charger").onclick = async () => {
-      code = document.getElementById("code").value.trim();
-      const etat = document.getElementById("etat");
-      const zone = document.getElementById("fiches");
-      etat.textContent = "Chargement…";
+    function vide() {
+      const v = el("div", undefined, "carte vide apparait");
+      const lien = el("a", "Ajouter un produit", "btn btn-principal"); lien.href = "depot.html";
+      v.append(el("p", "Aucune fiche à valider pour le moment."), lien);
+      zone.replaceChildren(v);
+    }
+
+    function squelettes() {
+      zone.replaceChildren(...Array.from({ length: 2 }, () => {
+        const c = el("div", undefined, "carte fiche");
+        const t = el("div", undefined, "fiche-tete");
+        const a = el("div", undefined, "squelette"); a.style.cssText = "width:76px;height:76px;flex:none";
+        const b = el("div"); b.style.cssText = "flex:1;display:grid;gap:8px";
+        const l1 = el("div", undefined, "squelette"); l1.style.cssText = "height:16px;width:40%";
+        const l2 = el("div", undefined, "squelette"); l2.style.cssText = "height:14px;width:70%";
+        b.append(l1, l2); t.append(a, b);
+        const z = el("div", undefined, "squelette"); z.style.cssText = "height:90px;margin-top:14px";
+        c.append(t, z); return c;
+      }));
+    }
+
+    async function charger() {
+      squelettes();
+      dire(etat, "", "");
+      compteur.textContent = "Chargement…";
       try {
         const { brouillons } = await appeler("lister", {});
-        zone.innerHTML = "";
-        brouillons.forEach(f => zone.append(afficher(f)));
-        etat.textContent = brouillons.length + " fiche(s) en attente de votre validation";
-      } catch (err) { etat.textContent = "Accès refusé ou service indisponible (" + err.message + ")."; }
-    };
+        aValider = brouillons.length; majCompteur();
+        if (!brouillons.length) vide();
+        else zone.replaceChildren(...brouillons.map(afficher));
+      } catch (err) {
+        if (err instanceof CodeRefuse) return codeRefuse();
+        zone.replaceChildren();
+        compteur.textContent = "À valider : ?";
+        dire(etat, "Service indisponible (" + err.message + "). Appuyez sur ↻ pour réessayer.", "erreur");
+      }
+    }
+
+    // Code refusé par la fonction : on l'oublie et on le redemande
+    function codeRefuse() {
+      Jaay.code.effacer();
+      document.getElementById("contenu").hidden = true;
+      Jaay.entreeVendeuse(document.getElementById("acces"), entrer, "Code incorrect.");
+    }
+    function entrer() {
+      document.getElementById("acces").replaceChildren();
+      const c = document.getElementById("contenu");
+      c.hidden = false;
+      c.classList.remove("ecran"); void c.offsetWidth; c.classList.add("ecran");   // rejoue la transition d'écran
+      charger();                                                                   // chargement automatique
+    }
+    document.getElementById("actualiser").onclick = charger;
+    Jaay.entreeVendeuse(document.getElementById("acces"), entrer);
   </script>
 </body>
 </html>
