@@ -248,7 +248,7 @@
     function codeRefuse() {
       Jaay.code.effacer();
       document.getElementById("contenu").hidden = true;
-      Jaay.entreeVendeuse(document.getElementById("acces"), entrer, "Code incorrect.");
+      Jaay.entreeVendeuse(document.getElementById("acces"), entrer, "Code incorrect.", verifierCode);
     }
     function entrer() {
       document.getElementById("acces").replaceChildren();
@@ -258,7 +258,16 @@
       charger();                                                                   // chargement automatique
     }
     document.getElementById("actualiser").onclick = charger;
-    Jaay.entreeVendeuse(document.getElementById("acces"), entrer);
+    async function verifierCode(code) {             // « lister » répond 403 si le code est faux
+      const rep = await fetch(URL_REDACTION, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "lister", code })
+      });
+      if (rep.status === 403) return false;
+      if (!rep.ok) throw new Error("code " + rep.status);
+      return true;
+    }
+    Jaay.entreeVendeuse(document.getElementById("acces"), entrer, undefined, verifierCode);
   </script>
 </body>
 </html>

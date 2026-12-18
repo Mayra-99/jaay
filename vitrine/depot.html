@@ -75,11 +75,23 @@
     const etat = document.getElementById("etat");
     const boutonEnvoyer = document.getElementById("envoyer");
 
-    // Entrée de l'espace : le code est demandé une fois par onglet (il sert dans « Mes fiches »).
+    // La fonction « rédaction » sert à vérifier le code vendeuse (même adresse que dans « Mes fiches »).
+    const URL_REDACTION = "https://65cpec3kdc3v34opyg7d76cn7m0wxdrx.lambda-url.eu-west-1.on.aws/";
+    async function verifierCode(code) {             // « lister » répond 403 si le code est faux
+      const rep = await fetch(URL_REDACTION, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "lister", code })
+      });
+      if (rep.status === 403) return false;
+      if (!rep.ok) throw new Error("code " + rep.status);
+      return true;
+    }
+    // Entrée de l'espace : le code est vérifié puis gardé pour la durée de l'onglet.
+    // (La page n'envoie pas le code avec le dépôt : la fonction de dépôt ne le vérifie pas.)
     Jaay.entreeVendeuse(document.getElementById("acces"), () => {
       document.getElementById("acces").replaceChildren();
       document.getElementById("contenu").hidden = false;
-    });
+    }, undefined, verifierCode);
 
     function effacerErreur() { if (etat.classList.contains("erreur")) dire("", ""); }
     function dire(texte, genre) { etat.className = "message" + (genre ? " " + genre : ""); etat.textContent = texte; }

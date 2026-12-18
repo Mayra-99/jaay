@@ -149,7 +149,8 @@
 
   // Écran d'entrée de l'espace vendeuse : demande le code une seule fois par onglet.
   // suite(code) est appelée quand un code est connu. messageErreur : affiché si le code a été refusé.
-  function entreeVendeuse(zone, suite, messageErreur) {
+  // verifier(code) : facultatif, renvoie une promesse true (code accepté) / false (refusé).
+  function entreeVendeuse(zone, suite, messageErreur, verifier) {
     const deja = code.lire();
     if (deja && !messageErreur) { suite(deja); return; }
     const bloc = el("section", undefined, "acces colonne ecran");
@@ -170,10 +171,21 @@
     bloc.append(carte, lien);
     zone.replaceChildren(bloc);
     champ.focus();
-    form.onsubmit = e => {
+    form.onsubmit = async e => {
       e.preventDefault();
       const v = champ.value.trim();
       if (!v) { msg.className = "message erreur"; msg.textContent = "Entrez le code."; return; }
+      if (verifier) {                               // on demande au serveur si le code est bon AVANT d'ouvrir l'espace
+        ok.disabled = true;
+        ok.replaceChildren(el("span", undefined, "roue"), el("span", "Vérification…"));
+        msg.className = "message"; msg.textContent = "";
+        let bon = false, panne = null;
+        try { bon = await verifier(v); } catch (err) { panne = err; }
+        ok.disabled = false;
+        ok.replaceChildren(el("span", "Entrer"));
+        if (panne) { msg.className = "message erreur"; msg.textContent = "Vérification impossible (" + panne.message + "). Réessayez."; return; }
+        if (!bon) { msg.className = "message erreur"; msg.textContent = "Code incorrect."; champ.select(); return; }
+      }
       code.ecrire(v);
       suite(v);
     };
