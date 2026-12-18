@@ -88,6 +88,54 @@
       setTimeout(fin, 700);                                  // au cas où (mouvement réduit)
     }
 
+    // Fenêtre « Modifier les informations » : 4 champs, Annuler / Enregistrer
+    function fenetreInfos(infos, apres) {
+      const avant = document.activeElement;
+      const voile = el("div", undefined, "voile");
+      const fen = el("form", undefined, "fenetre fenetre-infos");
+      fen.setAttribute("role", "dialog"); fen.setAttribute("aria-modal", "true"); fen.noValidate = true;
+      const h = el("h2", "Informations du produit"); h.id = "titre-infos";
+      fen.setAttribute("aria-labelledby", h.id);
+      const aide = el("p", "Ce que verront les clients dans la vitrine.");
+      const grille = el("div", undefined, "panneau");
+      const produit = champ(grille, "Produit", infos.produit, { plein: true, max: 60 });
+      const lePrixChamp = champ(grille, "Prix (F CFA)", infos.prix, { nombre: true });
+      const unite = champ(grille, "Unité", infos.unite, { max: 30 });
+      const vendeuse = champ(grille, "Vendeuse", infos.vendeuse, { plein: true, max: 40 });
+      const erreur = el("p", "", "message"); erreur.setAttribute("aria-live", "polite");
+      const actions = el("div", undefined, "actions");
+      const non = el("button", "Annuler", "btn"); non.type = "button";
+      const oui = el("button", "Enregistrer", "btn btn-principal"); oui.type = "submit";
+      actions.append(non, oui);
+      fen.append(h, aide, grille, erreur, actions);
+      voile.append(fen);
+      document.body.append(voile);
+      const premier = [produit, lePrixChamp, unite, vendeuse].find(c => !c.value.trim()) || produit;
+      premier.focus();
+      const fermer = () => { voile.remove(); document.removeEventListener("keydown", touche); if (avant && avant.isConnected) avant.focus(); };
+      const touche = e => {
+        if (e.key === "Escape") { e.preventDefault(); fermer(); }
+        if (e.key === "Tab") {                        // le focus reste dans la fenêtre
+          const elements = [...fen.querySelectorAll("input, button")];
+          const i = elements.indexOf(document.activeElement);
+          const suivant = e.shiftKey ? (i <= 0 ? elements.length - 1 : i - 1) : (i === elements.length - 1 ? 0 : i + 1);
+          e.preventDefault(); elements[suivant].focus();
+        }
+      };
+      document.addEventListener("keydown", touche);
+      non.onclick = fermer;
+      voile.onclick = e => { if (e.target === voile) fermer(); };
+      fen.onsubmit = e => {
+        e.preventDefault();
+        if (lePrixChamp.value.trim() && !/^\d+$/.test(lePrixChamp.value.trim())) {
+          dire(erreur, "Le prix doit être un nombre entier (ex. 1500).", "attention"); lePrixChamp.focus(); return;
+        }
+        infos.produit = produit.value.trim(); infos.prix = lePrixChamp.value.trim();
+        infos.unite = unite.value.trim(); infos.vendeuse = vendeuse.value.trim();
+        fermer(); apres();
+      };
+    }
+
     function afficher(f, i) {
       const carte = el("article", undefined, "carte fiche apparait");
       carte.style.animationDelay = Math.min(i, 8) * 70 + "ms";
@@ -130,24 +178,24 @@
       ia.append(ligne, description);
       carte.append(ia);
 
-      // Panneau « Modifier les informations » : produit, prix, unité, vendeuse
-      const manque = !f.produit || !f.prix || !f.unite || !f.vendeuse;
-      const ouvrir = el("button", undefined, "btn-lien panneau-btn"); ouvrir.type = "button";
-      const panneau = el("div", undefined, "panneau");
-      panneau.id = "p" + Math.random().toString(36).slice(2, 9);
-      ouvrir.setAttribute("aria-controls", panneau.id);
-      const produit = champ(panneau, "Produit", f.produit, { plein: true, max: 60 });
-      const lePrixChamp = champ(panneau, "Prix (F CFA)", f.prix, { nombre: true });
-      const unite = champ(panneau, "Unité", f.unite, { max: 30 });
-      const vendeuse = champ(panneau, "Vendeuse", f.vendeuse, { plein: true, max: 40 });
-      function basculer(ouvert) {
-        panneau.hidden = !ouvert;
-        ouvrir.setAttribute("aria-expanded", String(ouvert));
-        ouvrir.replaceChildren(icone("crayon", "ico-petit"), el("span", ouvert ? "Masquer les informations" : "Modifier produit, prix, unité, vendeuse"));
+      // Informations (produit, prix, unité, vendeuse) : gardées ici, modifiées dans une fenêtre
+      const infos = { produit: f.produit || "", prix: String(f.prix ?? ""), unite: f.unite || "", vendeuse: f.vendeuse || "" };
+      const NOMS = { produit: "le produit", prix: "le prix", unite: "l'unité", vendeuse: "la vendeuse" };
+      const manquants = () => Object.keys(NOMS).filter(k => !String(infos[k]).trim()).map(k => NOMS[k]);
+      const rappel = el("p", "", "rappel");
+      function majResume() {
+        lePrix.textContent = infos.prix ? prix(infos.prix) : "Prix à préciser";
+        nom.textContent = infos.produit ? majuscule(infos.produit) : "Produit à préciser";
+        details.textContent = (infos.unite ? "le " + infos.unite : "unité à préciser") + " · " + (infos.vendeuse || "vendeuse à préciser");
+        const m = manquants();
+        rappel.textContent = m.length ? "À compléter : " + m.join(", ") : "";
+        rappel.hidden = !m.length;
       }
-      basculer(manque);                               // ouvert d'office s'il manque quelque chose
-      ouvrir.onclick = () => basculer(panneau.hidden);
-      carte.append(ouvrir, panneau);
+      majResume();
+      const ouvrir = el("button", undefined, "btn btn-bloc btn-infos"); ouvrir.type = "button";
+      ouvrir.append(icone("crayon"), el("span", "Modifier les informations"));
+      ouvrir.onclick = () => fenetreInfos(infos, () => { majResume(); dire(message, "Informations enregistrées.", "info"); });
+      carte.append(rappel);
 
       const message = el("p", "", "message");
       message.setAttribute("aria-live", "polite");
@@ -155,7 +203,7 @@
       const boutonIA = el("button", undefined, "btn btn-bloc"); boutonIA.type = "button";
       boutonIA.append(icone("etincelle"), el("span", "Proposer une description (IA)"));
       const boutonPublier = el("button", "Publier", "btn btn-principal btn-bloc"); boutonPublier.type = "button";
-      actions.append(boutonIA, boutonPublier);
+      actions.append(ouvrir, boutonIA, boutonPublier);
       carte.append(message, actions);
 
       boutonIA.onclick = async () => {
@@ -177,22 +225,25 @@
       };
 
       boutonPublier.onclick = async () => {
-        const vides = [[produit, "le produit"], [lePrixChamp, "le prix"], [unite, "l'unité"], [vendeuse, "la vendeuse"]]
-          .filter(([c]) => !c.value.trim()).map(([, n]) => n);
-        if (!description.value.trim()) vides.push("la description");
-        if (vides.length) { basculer(true); dire(message, "À compléter avant de publier : " + vides.join(", ") + ".", "attention"); return; }
-        const ok = await confirmer("Publier « " + produit.value + " » ?",
-          "À " + lePrixChamp.value + " F le " + unite.value + ". Le produit sera visible par tous dans la vitrine.", "Publier");
+        const vides = manquants();
+        if (vides.length) {
+          dire(message, "À compléter avant de publier : " + vides.join(", ") + ".", "attention");
+          fenetreInfos(infos, () => { majResume(); dire(message, "Informations enregistrées. Vous pouvez publier.", "info"); });
+          return;
+        }
+        if (!description.value.trim()) { dire(message, "À compléter avant de publier : la description.", "attention"); description.readOnly = false; modifierTexte.textContent = "Terminé"; description.focus(); return; }
+        const ok = await confirmer("Publier « " + infos.produit + " » ?",
+          "À " + infos.prix + " F le " + infos.unite + ". Le produit sera visible par tous dans la vitrine.", "Publier");
         if (!ok) return;
         boutonPublier.disabled = boutonIA.disabled = true;
         boutonPublier.replaceChildren(el("span", undefined, "roue"), el("span", "Publication…"));
         dire(message, "", "");
         try {
-          await appeler("publier", { id: f.id, produit: produit.value, prix: lePrixChamp.value, unite: unite.value,
-                                     vendeuse: vendeuse.value, description: description.value });
+          await appeler("publier", { id: f.id, produit: infos.produit, prix: infos.prix, unite: infos.unite,
+                                     vendeuse: infos.vendeuse, description: description.value });
           boutonPublier.className = "btn btn-succes btn-bloc";
           boutonPublier.replaceChildren(icone("coche"), el("span", "Publié"));
-          toast("« " + produit.value + " » est en vitrine");
+          toast("« " + infos.produit + " » est en vitrine");
           Jaay.confettis(boutonPublier);
           aValider = Math.max(0, aValider - 1); majCompteur();
           setTimeout(() => { replier(carte); if (!aValider) setTimeout(vide, 450); }, 900);
