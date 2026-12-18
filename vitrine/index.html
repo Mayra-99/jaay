@@ -2,131 +2,65 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <title>Jaay · Marché Tilène</title>
-  <style>
-    /* Les couleurs du marché : terre cuite, indigo du pagne, moutarde, sable */
-    :root { --terre: #c4572a; --terre-fonce: #8f3a17; --indigo: #1f2f6b; --moutarde: #e8a317;
-            --sable: #fbf4ea; --carte: #ffffff; --texte: #2a211c; --doux: #7a6a5f; }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--sable); color: var(--texte); }
-
-    /* Bandeau d'accueil avec un motif de wax dessiné en CSS (aucune image à charger) */
-    header { position: relative; color: #fff; text-align: center; padding: 48px 16px 40px;
-             background: linear-gradient(135deg, var(--terre) 0%, var(--terre-fonce) 100%); overflow: hidden; }
-    header::before { content: ""; position: absolute; inset: 0; opacity: .14;
-             background: radial-gradient(circle at 20px 20px, #fff 6px, transparent 7px, transparent 12px, #fff 13px, transparent 14px) 0 0 / 40px 40px; }
-    header > * { position: relative; }
-    .logo { font-size: 52px; font-weight: 800; letter-spacing: 2px; margin: 0; }
-    .logo span { color: var(--moutarde); }
-    .slogan { font-size: 18px; margin: 6px 0 22px; opacity: .95; }
-    .boutons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-    .bouton { text-decoration: none; padding: 12px 20px; border-radius: 999px; font-weight: 600; font-size: 15px; }
-    .bouton.plein { background: var(--moutarde); color: var(--texte); }
-    .bouton.vide { border: 2px solid #fff; color: #fff; }
-    .bande { height: 10px; background: repeating-linear-gradient(90deg, var(--indigo) 0 30px, var(--moutarde) 30px 60px, var(--terre) 60px 90px, #2f8f5b 90px 120px); }
-
-    /* Recherche + rayons */
-    .outils { max-width: 1100px; margin: 24px auto 8px; padding: 0 16px; }
-    #recherche { width: 100%; padding: 14px 18px; font-size: 16px; border: 2px solid #ead9c6; border-radius: 999px; background: #fff; outline: none; }
-    #recherche:focus { border-color: var(--terre); }
-    #rayons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-    .rayon { border: 0; padding: 8px 14px; border-radius: 999px; background: #f1e4d3; color: var(--texte); font-size: 14px; cursor: pointer; }
-    .rayon.actif { background: var(--indigo); color: #fff; }
-    #etat { max-width: 1100px; margin: 8px auto; padding: 0 16px; color: var(--doux); font-size: 14px; }
-
-    /* Les cartes produits */
-    main { max-width: 1100px; margin: 0 auto 40px; padding: 0 16px; display: grid; gap: 18px;
-           grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
-    .produit { background: var(--carte); border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px #5a3a2018;
-               display: flex; flex-direction: column; transition: transform .15s, box-shadow .15s; }
-    .produit:hover { transform: translateY(-3px); box-shadow: 0 8px 22px #5a3a2030; }
-    .image { position: relative; aspect-ratio: 4 / 3; background: #f4e8da; display: grid; place-items: center; font-size: 64px; }
-    .image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .badge { position: absolute; top: 10px; left: 10px; background: #ffffffe6; color: var(--indigo); font-size: 12px;
-             font-weight: 700; padding: 4px 10px; border-radius: 999px; }
-    .badge::first-letter { text-transform: uppercase; }
-    .contenu { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
-    .contenu h2 { font-size: 18px; margin: 0; }
-    .description { font-size: 14px; color: var(--doux); margin: 0; line-height: 1.4;
-                   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-    .bas { margin-top: auto; display: flex; justify-content: space-between; align-items: end; padding-top: 8px; }
-    .prix { font-size: 20px; font-weight: 800; color: var(--terre); }
-    .prix small { font-size: 13px; font-weight: 500; color: var(--doux); }
-    .vendeuse { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--doux); }
-    .initiale { width: 26px; height: 26px; border-radius: 50%; background: var(--indigo); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
-
-    /* Bouton flottant vers l'assistant */
-    .flottant { position: fixed; right: 18px; bottom: 18px; background: var(--indigo); color: #fff; text-decoration: none;
-                padding: 14px 18px; border-radius: 999px; font-weight: 600; box-shadow: 0 6px 18px #1f2f6b55; }
-    @media (max-width: 600px) {
-      header { padding: 28px 12px 24px; } .logo { font-size: 40px; } .slogan { font-size: 15px; margin-bottom: 14px; }
-      .bouton { padding: 9px 14px; font-size: 13px; } main { grid-template-columns: 1fr 1fr; gap: 10px; }
-      .contenu { padding: 10px; } .contenu h2 { font-size: 15px; } .prix { font-size: 16px; } .description { -webkit-line-clamp: 2; font-size: 13px; }
-      .bas { flex-direction: column; align-items: start; gap: 6px; } .image { font-size: 44px; }
-    }
-    footer { text-align: center; font-size: 12px; color: var(--doux); padding: 20px 16px 80px; }
-  </style>
+  <meta name="theme-color" content="#10142e">
+  <title>Jaay · Le marché Tilène en ligne</title>
+  <link rel="stylesheet" href="jaay.css">
 </head>
-<body>
-  <header>
-    <h1 class="logo">Jaa<span>y</span></h1>
-    <p class="slogan">Les vendeuses du marché Tilène, en ligne</p>
-    <div class="boutons">
-      <a class="bouton plein" href="assistant.html">💬 Demander au marché</a>
-      <a class="bouton vide" href="depot.html">Je suis vendeuse : ajouter un produit</a>
-      <a class="bouton vide" href="validation.html">Bureau de la vendeuse</a>
-    </div>
+<body class="page-vitrine">
+  <header class="entete">
+    <a class="logo" href="index.html" aria-label="Jaay, accueil">Jaay<i>.</i></a>
+    <span class="lieu">Tilène, Dakar</span>
   </header>
-  <div class="bande"></div>
 
-  <div class="outils">
-    <input id="recherche" type="search" placeholder="🔍  Chercher un produit : bissap, mangue, pagne…">
-    <div id="rayons"></div>
-  </div>
-  <p id="etat">Chargement du catalogue…</p>
-  <main id="catalogue"></main>
-  <a class="flottant" href="assistant.html">💬 Une question ?</a>
-  <footer>Jaay · Palier 7 · catalogue lu en direct depuis DynamoDB par une fonction Lambda ; descriptions proposées par l'IA et validées par chaque vendeuse</footer>
+  <main class="large ecran">
+    <section class="hero">
+    <span class="hero-badge"><span class="point"></span>En direct du marché</span>
+    <h1 class="titre">Le marché, <em>à portée de main</em></h1>
+    <p class="sous-titre">Les produits des vendeuses de Tilène, avec leurs vrais prix.</p>
 
+    <div class="recherche" role="search">
+      <span data-icone="loupe"></span>
+      <label class="sr" for="recherche">Chercher un produit</label>
+      <input class="champ" id="recherche" type="search" placeholder="Chercher un produit, une vendeuse…" autocomplete="off" enterkeyhint="search">
+    </div>
+    </section>
+    <div class="rayons" id="rayons" role="toolbar" aria-label="Rayons"></div>
+
+    <div class="resume"><span id="etat" aria-live="polite">Chargement du catalogue…</span></div>
+    <div class="grille" id="catalogue" aria-busy="true"></div>
+
+    <p class="pied"><a href="depot.html">Vous vendez au marché ? Espace vendeuse</a></p>
+  </main>
+
+  <nav class="barre-bas" aria-label="Navigation">
+    <div class="dedans">
+      <a class="onglet" href="index.html" aria-current="page"><span data-icone="boutique"></span>Vitrine</a>
+      <a class="onglet" href="assistant.html"><span data-icone="bulle"></span>Demander</a>
+    </div>
+  </nav>
+
+  <script src="jaay.js"></script>
   <script>
     // L'adresse de la Lambda « catalogue » (URL de fonction). Ce n'est pas un secret.
     const URL_CATALOGUE = "https://mlvjqevypo3cutzgwymbaaelgq0mmngk.lambda-url.eu-west-1.on.aws/";
-    // Un dessin par rayon, affiché si la photo manque ou ne charge pas
-    const DESSINS = { "fruits et légumes": "🥭", "épices": "🌶️", "tissus": "🧵", "artisanat": "🧺", "cosmétiques": "🧴" };
+    const { el, tuile, prix, majuscule } = Jaay;
     let produits = [], rayonChoisi = "tous";
+    const zone = document.getElementById("catalogue");
+    const etat = document.getElementById("etat");
 
-    function el(balise, texte, classe) {   // textContent = pas d'injection HTML
-      const e = document.createElement(balise);
-      if (texte !== undefined) e.textContent = texte;
-      if (classe) e.className = classe;
-      return e;
-    }
-
-    function carte(p) {
-      const c = el("article", undefined, "produit");
-      const image = el("div", DESSINS[p.rayon] || "🛍️", "image");
-      if (p.photo) {
-        const img = el("img");
-        img.src = "/" + p.photo;                       // photo servie par CloudFront (/photos/...)
-        img.alt = p.produit;
-        img.loading = "lazy";
-        img.onerror = () => img.remove();              // photo absente : on garde le dessin du rayon
-        image.append(img);
-      }
-      image.append(el("span", p.rayon || "à préciser", "badge"));
-      const contenu = el("div", undefined, "contenu");
-      contenu.append(el("h2", p.produit));
-      if (p.description) contenu.append(el("p", p.description, "description"));
-      const bas = el("div", undefined, "bas");
-      const prix = el("div", p.prix.toLocaleString("fr-FR") + " F ", "prix");
-      prix.append(el("small", "le " + p.unite));
-      const vendeuse = el("div", undefined, "vendeuse");
-      vendeuse.append(el("span", (p.vendeuse || "?")[0].toUpperCase(), "initiale"), el("span", p.vendeuse || ""));
-      bas.append(prix, vendeuse);
-      contenu.append(bas);
-      c.append(image, contenu);
+    // Une carte : la tuile, puis le prix (le plus lisible), le nom, la vendeuse
+    function carte(p, i) {
+      const c = el("article", undefined, "carte produit apparait");
+      c.style.animationDelay = Math.min(i, 12) * 70 + "ms";
+      const infos = el("div", undefined, "infos");
+      const lePrix = el("div", prix(p.prix) + " ", "prix");
+      lePrix.append(el("small", "le " + p.unite));
+      infos.append(lePrix, el("h2", majuscule(p.produit)));
+      if (p.description) infos.append(el("p", p.description, "desc"));
+      if (p.vendeuse) infos.append(el("div", "Vendu par " + p.vendeuse, "vendeuse"));
+      c.append(tuile(p.rayon, p.photo ? "/" + p.photo : "", p.produit), infos);  // photo servie par CloudFront (/photos/...)
       return c;
     }
 
@@ -134,32 +68,60 @@
       const mot = document.getElementById("recherche").value.trim().toLowerCase();
       const liste = produits.filter(p =>
         (rayonChoisi === "tous" || p.rayon === rayonChoisi) &&
-        (!mot || (p.produit + " " + (p.description || "") + " " + (p.vendeuse || "")).toLowerCase().includes(mot)));
-      const zone = document.getElementById("catalogue");
-      zone.replaceChildren(...liste.map(carte));
-      document.getElementById("etat").textContent =
-        liste.length + " produit" + (liste.length > 1 ? "s" : "") + " en vitrine" + (rayonChoisi !== "tous" ? " · " + rayonChoisi : "");
+        (!mot || (p.produit + " " + (p.description || "") + " " + (p.vendeuse || "") + " " + (p.rayon || "")).toLowerCase().includes(mot)));
+      if (!liste.length) {
+        const vide = el("div", undefined, "etat");
+        vide.append(el("p", "Rien ne correspond pour le moment."));
+        zone.replaceChildren(vide);
+      } else {
+        zone.replaceChildren(...liste.map(carte));   // les cartes réapparaissent à chaque filtre
+      }
+      etat.textContent = liste.length + " produit" + (liste.length > 1 ? "s" : "") +
+        (rayonChoisi !== "tous" ? " · " + rayonChoisi : "") + (mot ? " · « " + mot + " »" : "");
     }
 
+    // Pastilles de rayons : seulement ceux des produits reçus, plus « Tout »
     function boutonsRayons() {
-      const zone = document.getElementById("rayons");
       const rayons = ["tous", ...new Set(produits.map(p => p.rayon).filter(Boolean))];
-      zone.replaceChildren(...rayons.map(r => {
-        const b = el("button", r === "tous" ? "Tous les rayons" : (DESSINS[r] || "") + " " + r, "rayon" + (r === rayonChoisi ? " actif" : ""));
+      document.getElementById("rayons").replaceChildren(...rayons.map(r => {
+        const b = el("button", r === "tous" ? "Tout" : majuscule(r), "rayon-btn");
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(r === rayonChoisi));
         b.onclick = () => { rayonChoisi = r; boutonsRayons(); afficher(); };
         return b;
       }));
     }
 
+    // Cartes squelettes pendant le chargement
+    function squelettes() {
+      zone.replaceChildren(...Array.from({ length: 8 }, () => {
+        const c = el("div", undefined, "carte produit");
+        const a = el("div", undefined, "squelette"); a.style.aspectRatio = "1 / 1";
+        const b = el("div", undefined, "squelette"); b.style.cssText = "height:16px;width:45%;margin:0 4px";
+        const d = el("div", undefined, "squelette"); d.style.cssText = "height:14px;width:70%;margin:0 4px";
+        c.append(a, b, d);
+        return c;
+      }));
+    }
+
     async function chargerCatalogue() {
+      squelettes();
+      zone.setAttribute("aria-busy", "true");
+      etat.textContent = "Chargement du catalogue…";
       try {
-        const rep = await fetch(URL_CATALOGUE);                 // 1. demander le catalogue au crieur
+        const rep = await fetch(URL_CATALOGUE);                 // 1. demander le catalogue
         if (!rep.ok) throw new Error("code " + rep.status);
-        produits = (await rep.json()).produits;                  // 2. lire la réponse JSON
+        produits = (await rep.json()).produits || [];            // 2. lire la réponse JSON
         boutonsRayons();
         afficher();                                              // 3. une carte par produit
       } catch (err) {
-        document.getElementById("etat").textContent = "Le catalogue est indisponible pour le moment (" + err.message + ").";
+        const erreur = el("div", undefined, "etat");
+        const r = el("button", "Réessayer", "btn btn-principal"); r.type = "button"; r.onclick = chargerCatalogue;
+        erreur.append(el("p", "Le catalogue est indisponible pour le moment (" + err.message + ")."), r);
+        zone.replaceChildren(erreur);
+        etat.textContent = "Catalogue indisponible";
+      } finally {
+        zone.setAttribute("aria-busy", "false");
       }
     }
     document.getElementById("recherche").oninput = afficher;
