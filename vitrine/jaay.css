@@ -389,8 +389,9 @@ audio { width: 100%; margin-top: 14px; animation: apparait .5s var(--courbe) bot
 .icone-btn:active { transform: rotate(180deg) scale(.9); }
 .compteur { margin: 0 0 18px; }
 .compteur .pastille { font-size: 13.5px; min-height: 32px; padding: 4px 14px; color: #fff; background: var(--degrade-nuit); box-shadow: var(--lueur-nuit); }
-#fiches { display: grid; gap: 16px; }
-.fiche { position: relative; padding: 20px 16px 16px; overflow: hidden;
+#fiches { display: grid; gap: 16px; grid-auto-rows: 1fr; }        /* toutes les cartes ont la hauteur de la plus grande */
+#fiches > .vide { grid-row: auto; }
+.fiche { position: relative; padding: 20px 16px 16px; overflow: hidden; display: flex; flex-direction: column;
          transition: height .45s var(--courbe), opacity .35s var(--courbe), margin .45s var(--courbe), padding .45s var(--courbe); }
 .fiche::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--degrade-nuit); }
 .fiche:has(.pastille-jaune)::before { background: var(--degrade-mangue); }
@@ -399,21 +400,28 @@ audio { width: 100%; margin-top: 14px; animation: apparait .5s var(--courbe) bot
 .fiche-tete .tuile .ico { width: 45%; height: 45%; }
 .fiche .resume { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .fiche .resume .prix { font-size: 20px; font-weight: 700; color: var(--terre-fonce); }
-.fiche .resume .nom { font-family: var(--serif); font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
-.fiche .resume .details { font-size: 13px; color: var(--doux); }
+.fiche .resume .nom { font-family: var(--serif); font-size: 18px; font-weight: 600; overflow-wrap: anywhere;
+                     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.fiche .resume .details { font-size: 13px; color: var(--doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fiche .resume .pastille { justify-self: start; margin-top: 6px; }
-.vocal { margin: 12px 0 0; font-size: 13px; color: var(--doux); }
+.vocal { margin: 12px 0 0; font-size: 13px; color: var(--doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .signal { display: flex; gap: 8px; align-items: flex-start; }
+.signal span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.rappel { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: #8a5a00; }
+.rappel[hidden] { display: none; }
 .signal .ico { width: 18px; height: 18px; margin-top: 1px; }
 .bloc-ia { margin-top: 14px; padding: 14px; border-radius: 18px; background: linear-gradient(135deg, rgb(36 48 110 / .07), rgb(194 37 92 / .07)); }
 .bloc-ia .ligne { display: flex; justify-content: space-between; align-items: center; }
 .bloc-ia .etiquette { margin: 0; color: var(--indigo); }
 .bloc-ia .btn-lien { min-height: 40px; }
-.panneau-btn { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-.panneau { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; animation: apparait .4s var(--courbe) both; }
+.bloc-ia textarea.champ { height: 132px; min-height: 0; resize: none; }   /* hauteur fixe : le texte défile */
+.panneau { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 6px; }
 .panneau .plein { grid-column: 1 / -1; }
 .panneau .etiquette { margin-bottom: 4px; }
-.fiche .actions { display: grid; gap: 10px; margin-top: 16px; }
+.fiche .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; padding-top: 16px; }   /* boutons collés en bas */
+.fiche .actions .btn-principal { grid-column: 1 / -1; }
+.fenetre-infos { max-height: 92vh; overflow-y: auto; }
+.fenetre-infos .actions { margin-top: 18px; }
 .fiche .actions .btn .ico { width: 18px; height: 18px; }
 .vide { text-align: center; padding: 38px 18px; color: var(--doux); }
 .vide p { margin: 0 0 16px; font-size: 15px; }
@@ -494,7 +502,7 @@ html::before { content: ""; position: fixed; inset: 0; z-index: -2;
 
   /* Mes fiches : plusieurs fiches par ligne */
   .page-fiches #contenu { max-width: 1100px; padding: 0 20px; }
-  .page-fiches #fiches { grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); align-items: start; gap: 20px; }
+  .page-fiches #fiches { grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); align-items: stretch; gap: 20px; }
   .page-fiches #fiches > .vide { grid-column: 1 / -1; }
 
   /* Assistant : discussion plus large */
