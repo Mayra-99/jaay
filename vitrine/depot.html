@@ -2,50 +2,125 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#10142e">
   <title>Jaay · Ajouter un produit</title>
-  <style>
-    body { font-family: sans-serif; margin: 0; background: #fff8ef; color: #222; }
-    header { background: #e07a1f; color: #fff; padding: 16px; text-align: center; }
-    header a { color: #fff; }
-    form { max-width: 420px; margin: 16px auto; padding: 16px; background: #fff; border-radius: 10px; box-shadow: 0 1px 4px #0002; }
-    label, .titre { display: block; font-size: 20px; margin: 18px 0 8px; }
-    input[type=file] { font-size: 16px; width: 100%; }
-    button { width: 100%; padding: 16px; font-size: 20px; border: 0; border-radius: 10px; background: #e07a1f; color: #fff; }
-    #micro { background: #2e7d32; }
-    #micro.enregistre { background: #c62828; }
-    #envoyer { margin-top: 24px; }
-    audio { width: 100%; margin-top: 10px; }
-    .petit { font-size: 14px; color: #666; margin-top: 12px; }
-    #etat { text-align: center; padding: 12px; font-size: 18px; }
-  </style>
+  <link rel="stylesheet" href="jaay.css">
 </head>
-<body>
-  <header><h1>Jaay</h1><p>Ajouter un produit : une photo et un message vocal, sans rien taper</p><p><a href="index.html">Retour à la vitrine</a></p></header>
-  <form id="formulaire">
-    <label for="photo">📷 1. La photo du produit</label>
-    <input id="photo" type="file" accept="image/*" capture="environment" required>
+<body class="espace-vendeuse page-depot">
+  <header class="bandeau">
+    <div class="dedans">
+      <a class="logo" href="depot.html" aria-label="Jaay, espace vendeuse">Jaay<i>.</i></a>
+      <span class="espace">Espace vendeuse</span>
+      <a class="quitter" href="index.html" data-quitter><span data-icone="sortie" data-classe="ico-petit"></span>Quitter</a>
+    </div>
+  </header>
 
-    <span class="titre">🎤 2. Le message vocal (nom, prix, unité)</span>
-    <button type="button" id="micro">🎤 Appuyer pour parler</button>
-    <audio id="ecoute" controls hidden></audio>
-    <p class="petit">Ou choisir un fichier audio déjà enregistré (m4a, mp3…) :</p>
-    <input id="vocal" type="file" accept="audio/*">
+  <div id="acces"></div>
 
-    <button type="submit" id="envoyer">Envoyer</button>
-  </form>
-  <p id="etat"></p>
+  <main class="colonne ecran" id="contenu" hidden>
+    <h1 class="titre">Ajouter un produit</h1>
+    <p class="sous-titre">Une photo et un message vocal, sans rien écrire. Vous relirez la fiche dans « Mes fiches » avant qu'elle soit publiée.</p>
 
+    <form id="formulaire" novalidate>
+      <section class="carte etape" id="etape-photo" aria-labelledby="t-photo">
+        <div class="etape-tete"><span class="num" aria-hidden="true">1</span><h2 id="t-photo">La photo</h2></div>
+        <input class="sr" id="photo" type="file" accept="image/*" capture="environment">
+        <label class="zone-photo" for="photo" id="zone-photo">
+          <span data-icone="photo"></span>
+          <b>Prendre la photo</b>
+          <small>Bien éclairée, le produit au centre</small>
+        </label>
+      </section>
+
+      <section class="carte etape" id="etape-vocal" aria-labelledby="t-vocal">
+        <div class="etape-tete"><span class="num" aria-hidden="true">2</span><h2 id="t-vocal">Le message vocal</h2></div>
+        <p class="aide">Dites le nom, le prix et l'unité.</p>
+        <div class="micro-zone">
+          <button type="button" class="micro" id="micro" aria-label="Enregistrer le message vocal"><span data-icone="micro"></span></button>
+          <div class="onde" id="onde" hidden aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+          <span class="chrono" id="chrono" hidden>0:00</span>
+          <p class="etat-micro" id="etat-micro" aria-live="polite">Appuyez pour parler</p>
+        </div>
+        <audio id="ecoute" controls hidden></audio>
+        <div class="fichier">
+          <button type="button" class="btn-lien" id="lien-fichier" aria-expanded="false" aria-controls="bloc-fichier">Choisir un fichier audio à la place</button>
+          <div id="bloc-fichier" hidden>
+            <label class="sr" for="vocal">Fichier audio (m4a, mp3…)</label>
+            <input class="champ" id="vocal" type="file" accept="audio/*">
+          </div>
+        </div>
+      </section>
+
+      <div class="envoi">
+        <button type="submit" class="btn btn-principal btn-bloc" id="envoyer">Envoyer</button>
+        <p class="message" id="etat" aria-live="polite"></p>
+      </div>
+    </form>
+  </main>
+
+  <nav class="barre-bas" aria-label="Espace vendeuse">
+    <div class="dedans">
+      <a class="onglet" href="depot.html" aria-current="page"><span data-icone="plus"></span>Ajouter</a>
+      <a class="onglet" href="validation.html"><span data-icone="fiches"></span>Mes fiches</a>
+    </div>
+  </nav>
+
+  <script src="jaay.js"></script>
   <script>
     // L'adresse de la Lambda « dépôt » (URL de fonction). Ce n'est pas un secret.
     const URL_DEPOT = "https://ydfl4mtkmxnkhidfqrev3m3foe0eomtx.lambda-url.eu-west-1.on.aws/";
+    const { el, icone, toast } = Jaay;
     const etat = document.getElementById("etat");
+    const boutonEnvoyer = document.getElementById("envoyer");
 
-    // ---------- Le micro : enregistrer la voix directement dans la page ----------
+    // Entrée de l'espace : le code est demandé une fois par onglet (il sert dans « Mes fiches »).
+    Jaay.entreeVendeuse(document.getElementById("acces"), () => {
+      document.getElementById("acces").replaceChildren();
+      document.getElementById("contenu").hidden = false;
+    });
+
+    function effacerErreur() { if (etat.classList.contains("erreur")) dire("", ""); }
+    function dire(texte, genre) { etat.className = "message" + (genre ? " " + genre : ""); etat.textContent = texte; }
+
+    // ---------- Étape 1 : la photo ----------
+    const champPhoto = document.getElementById("photo");
+    const zonePhoto = document.getElementById("zone-photo");
+    let contenuZonePhoto = null;   // contenu d'origine (gardé au premier choix de photo)
+    let urlApercu = null;
+    champPhoto.addEventListener("change", () => {
+      if (!contenuZonePhoto) contenuZonePhoto = [...zonePhoto.childNodes];
+      const f = champPhoto.files[0];
+      if (urlApercu) URL.revokeObjectURL(urlApercu);
+      if (!f) { remettrePhoto(); return; }
+      urlApercu = URL.createObjectURL(f);
+      const img = el("img"); img.src = urlApercu; img.alt = "Aperçu de la photo choisie";
+      const badge = el("span", undefined, "pastille pastille-verte badge-photo");
+      badge.append(icone("coche"), el("span", "Photo prise"));
+      zonePhoto.replaceChildren(img, badge, el("span", "Changer", "changer"));
+      zonePhoto.classList.add("remplie");
+      document.getElementById("etape-photo").classList.add("faite");
+      effacerErreur();
+    });
+    function remettrePhoto() {
+      if (urlApercu) URL.revokeObjectURL(urlApercu);
+      urlApercu = null;
+      champPhoto.value = "";
+      if (contenuZonePhoto) zonePhoto.replaceChildren(...contenuZonePhoto);
+      zonePhoto.classList.remove("remplie");
+      document.getElementById("etape-photo").classList.remove("faite");
+    }
+
+    // ---------- Étape 2 : le micro, enregistrer la voix directement dans la page ----------
     // Sur iPhone, un champ « fichier audio » avec capture ouvre la CAMÉRA (vidéo .MOV) :
     // on enregistre donc le son nous-mêmes avec le micro (MediaRecorder).
-    let enregistreur = null, morceaux = [], vocalEnregistre = null;
+    let enregistreur = null, morceaux = [], vocalEnregistre = null, minuteur = null, debut = 0;
     const boutonMicro = document.getElementById("micro");
+    const etatMicro = document.getElementById("etat-micro");
+    const onde = document.getElementById("onde");
+    const chrono = document.getElementById("chrono");
+    const ecoute = document.getElementById("ecoute");
 
     // Choisir l'extension selon le format produit par le téléphone
     function extensionAudio(type) {
@@ -53,6 +128,14 @@
       if (type.includes("webm")) return "webm";                         // Android (Chrome)
       if (type.includes("ogg")) return "ogg";
       return "m4a";
+    }
+    function iconeMicro(nom, libelle) {
+      boutonMicro.replaceChildren(icone(nom));
+      boutonMicro.setAttribute("aria-label", libelle);
+    }
+    function tic() {
+      const s = Math.floor((Date.now() - debut) / 1000);
+      chrono.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
     }
 
     boutonMicro.addEventListener("click", async () => {
@@ -67,22 +150,59 @@
         enregistreur.ondataavailable = (e) => { if (e.data.size > 0) morceaux.push(e.data); };
         enregistreur.onstop = () => {
           flux.getTracks().forEach((piste) => piste.stop());          // éteindre le micro
+          clearInterval(minuteur);
           const type = (enregistreur.mimeType || "audio/mp4").split(";")[0];
           const blob = new Blob(morceaux, { type });
           vocalEnregistre = new File([blob], "vocal." + extensionAudio(type), { type });
-          const ecoute = document.getElementById("ecoute");
           ecoute.src = URL.createObjectURL(blob);                      // pour se réécouter
           ecoute.hidden = false;
           boutonMicro.classList.remove("enregistre");
-          boutonMicro.textContent = "✅ Vocal prêt · appuyer pour recommencer";
+          boutonMicro.classList.add("pret");
+          iconeMicro("micro", "Recommencer le message vocal");
+          onde.hidden = true;
+          etatMicro.textContent = "Vocal prêt. Appuyez pour recommencer";
+          document.getElementById("etape-vocal").classList.add("faite");
+          effacerErreur();
         };
         enregistreur.start();
+        boutonMicro.classList.remove("pret");
         boutonMicro.classList.add("enregistre");
-        boutonMicro.textContent = "⏹️ Parlez… appuyer pour arrêter";
+        iconeMicro("stop", "Arrêter l'enregistrement");
+        onde.hidden = false; chrono.hidden = false;
+        debut = Date.now(); tic(); minuteur = setInterval(tic, 250);
+        etatMicro.textContent = "Parlez… appuyez pour arrêter";
       } catch (err) {
-        etat.textContent = "❌ Micro indisponible (" + err.message + ") : choisissez un fichier audio.";
+        etatMicro.textContent = "Micro indisponible (" + err.message + ") : choisissez un fichier audio.";
+        ouvrirFichier();
       }
     });
+
+    // Repli : un fichier audio déjà enregistré
+    const champVocal = document.getElementById("vocal");
+    const lienFichier = document.getElementById("lien-fichier");
+    function ouvrirFichier() {
+      document.getElementById("bloc-fichier").hidden = false;
+      lienFichier.setAttribute("aria-expanded", "true");
+    }
+    lienFichier.onclick = () => { ouvrirFichier(); champVocal.focus(); };
+    champVocal.addEventListener("change", () => {
+      const f = champVocal.files[0];
+      if (!f) return;
+      vocalEnregistre = null;                     // le fichier choisi remplace l'enregistrement
+      ecoute.src = URL.createObjectURL(f); ecoute.hidden = false;
+      etatMicro.textContent = "Fichier choisi : " + f.name;
+      document.getElementById("etape-vocal").classList.add("faite");
+    });
+
+    function remettreVocal() {
+      vocalEnregistre = null; champVocal.value = "";
+      ecoute.hidden = true; ecoute.removeAttribute("src");
+      boutonMicro.classList.remove("pret", "enregistre");
+      iconeMicro("micro", "Enregistrer le message vocal");
+      chrono.hidden = true; onde.hidden = true;
+      etatMicro.textContent = "Appuyez pour parler";
+      document.getElementById("etape-vocal").classList.remove("faite");
+    }
 
     // ---------- L'envoi ----------
     function extension(fichier, defaut) {
@@ -100,24 +220,43 @@
       if (!rep.ok) throw new Error("dépôt refusé (code " + rep.status + ")");
     }
 
+    function boutonEtat(mode) {
+      boutonEnvoyer.className = "btn btn-bloc " + (mode === "envoye" ? "btn-succes" : "btn-principal");
+      boutonEnvoyer.disabled = mode === "envoi" || mode === "envoye";
+      if (mode === "envoi") boutonEnvoyer.replaceChildren(el("span", undefined, "roue"), el("span", "Envoi…"));
+      else if (mode === "envoye") boutonEnvoyer.replaceChildren(icone("coche"), el("span", "Envoyé"));
+      else boutonEnvoyer.replaceChildren(el("span", mode === "reessayer" ? "Réessayer" : "Envoyer"));
+    }
+
     document.getElementById("formulaire").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const photo = document.getElementById("photo").files[0];
-      const vocal = vocalEnregistre || document.getElementById("vocal").files[0];  // le micro d'abord
-      if (!vocal) { etat.textContent = "🎤 Enregistrez d'abord le message vocal."; return; }
+      const photo = champPhoto.files[0];
+      const vocal = vocalEnregistre || champVocal.files[0];        // le micro d'abord
+      if (!photo || !vocal) {
+        dire(!photo && !vocal ? "Il manque la photo et le message vocal."
+             : !photo ? "Il manque la photo du produit." : "Il manque le message vocal : appuyez sur le micro.", "erreur");
+        return;
+      }
+      boutonEtat("envoi");
       try {
-        etat.textContent = "⏳ Demande des tickets…";
+        dire("Demande des tickets…", "info");
         const url = URL_DEPOT + "?photo=" + extension(photo, "jpg") + "&vocal=" + extension(vocal, "m4a");
         const rep = await fetch(url);                              // 1. le gardien donne 2 tickets
         const tickets = await rep.json();
         if (!rep.ok) throw new Error((tickets.erreur || "code " + rep.status) + " (" + extension(photo, "?") + " / " + extension(vocal, "?") + ")");
-        etat.textContent = "⏳ Envoi de la photo…";
+        dire("Envoi de la photo…", "info");
         await envoyer(tickets.photo, photo);                       // 2. la photo va dans entrees/<id>/
-        etat.textContent = "⏳ Envoi du message vocal…";
+        dire("Envoi du message vocal…", "info");
         await envoyer(tickets.vocal, vocal);                       // 3. le vocal aussi
-        etat.textContent = "✅ Reçu ! Numéro de dépôt : " + tickets.id;
+        boutonEtat("envoye");
+        dire("Reçu ! Numéro de dépôt : " + tickets.id + ". La fiche apparaîtra dans « Mes fiches » d'ici une minute.", "ok");
+        toast("Reçu · dépôt n° " + tickets.id);
+        Jaay.confettis(boutonEnvoyer);
+        setTimeout(() => { remettrePhoto(); remettreVocal(); boutonEtat("pret"); }, 2400);   // formulaire prêt pour le suivant
       } catch (err) {
-        etat.textContent = "❌ " + err.message;
+        const reseau = err instanceof TypeError;                   // fetch échoue sans réponse = pas de réseau
+        dire((reseau ? "Pas de connexion au serveur. Vérifiez internet puis réessayez." : "Envoi impossible : " + err.message), "erreur");
+        boutonEtat("reessayer");
       }
     });
   </script>
