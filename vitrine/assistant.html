@@ -2,58 +2,103 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#10142e">
   <title>Jaay · Demander au marché</title>
-  <style>
-    body { font-family: sans-serif; margin: 0; background: #fff8ef; color: #222; }
-    header { background: #e07a1f; color: #fff; padding: 16px; text-align: center; }
-    header a { color: #fff; }
-    #discussion { max-width: 640px; margin: 0 auto; padding: 12px; }
-    .bulle { padding: 10px 12px; border-radius: 12px; margin: 8px 0; max-width: 85%; white-space: pre-wrap; }
-    .client { background: #ffe1c2; margin-left: auto; }
-    .jaay { background: #fff; box-shadow: 0 1px 4px #0002; }
-    .garde { border-left: 4px solid #b00020; }
-    .info { font-size: 12px; color: #666; margin-top: 4px; }
-    form { display: flex; gap: 8px; max-width: 640px; margin: 0 auto; padding: 12px; }
-    input { flex: 1; padding: 10px; font-size: 16px; }
-    button { padding: 10px 14px; font-size: 16px; border: 0; border-radius: 6px; background: #e07a1f; color: #fff; }
-  </style>
+  <link rel="stylesheet" href="jaay.css">
 </head>
-<body>
-  <header><h1>Demander au marché</h1>
-    <p>Posez votre question sur les produits en vitrine.</p>
-    <p><a href="index.html">Voir la vitrine</a></p></header>
-  <div id="discussion">
-    <div class="bulle jaay">Bonjour ! Je connais les produits publiés par les vendeuses de Tilène. Que cherchez-vous ?</div>
-  </div>
-  <form id="formulaire">
-    <input id="question" maxlength="300" placeholder="Ex. : Avez-vous du bissap ?" autocomplete="off">
-    <button>Envoyer</button>
-  </form>
+<body class="page-assistant">
+  <header class="entete entete-colonne">
+    <a class="logo" href="index.html" aria-label="Jaay, accueil">Jaay<i>.</i></a>
+    <span class="lieu">Tilène, Dakar</span>
+  </header>
 
+  <main class="colonne ecran">
+    <h1 class="titre">Une question sur un produit ?</h1>
+    <p class="sous-titre">L'assistant répond à partir des produits publiés par les vendeuses.</p>
+    <div id="discussion" aria-live="polite">
+      <div class="bulle jaay">Bonjour ! Je connais les produits publiés par les vendeuses de Tilène. Que cherchez-vous ?</div>
+    </div>
+    <div class="suggestions" id="suggestions" aria-label="Suggestions de questions"></div>
+  </main>
+
+  <div class="saisie">
+    <form id="formulaire">
+      <label class="sr" for="question">Votre question</label>
+      <input class="champ" id="question" maxlength="300" placeholder="Votre question…" autocomplete="off" enterkeyhint="send">
+      <button class="envoyer" id="bouton-envoyer" type="submit" aria-label="Envoyer la question" disabled><span data-icone="envoyer"></span></button>
+    </form>
+  </div>
+
+  <nav class="barre-bas" aria-label="Navigation">
+    <div class="dedans">
+      <a class="onglet" href="index.html"><span data-icone="boutique"></span>Vitrine</a>
+      <a class="onglet" href="assistant.html" aria-current="page"><span data-icone="bulle"></span>Demander</a>
+    </div>
+  </nav>
+
+  <script src="jaay.js"></script>
   <script>
     // L'adresse de la Lambda « assistant » (URL de fonction). Ce n'est pas un secret.
     const URL_ASSISTANT = "https://3hk7vuzemcxogjvutn7oz427em0kzmzr.lambda-url.eu-west-1.on.aws/";
+    // Le catalogue (même Lambda que la vitrine) : pour les suggestions et les mini-cartes
+    const URL_CATALOGUE = "https://mlvjqevypo3cutzgwymbaaelgq0mmngk.lambda-url.eu-west-1.on.aws/";
+    const { el, icone, tuile, prix, majuscule } = Jaay;
     const discussion = document.getElementById("discussion");
+    const champ = document.getElementById("question");
+    const bouton = document.getElementById("bouton-envoyer");
+    let catalogue = [], occupe = false;
 
-    function bulle(texte, classe, info) {       // textContent = la réponse ne peut pas injecter de HTML
-      const b = document.createElement("div");
-      b.className = "bulle " + classe;
-      b.textContent = texte;
-      if (info) { const i = document.createElement("div"); i.className = "info"; i.textContent = info; b.append(i); }
+    function enBas() { window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }); }
+
+    function bulle(texte, classe, mention) {      // textContent : la réponse ne peut pas injecter de HTML
+      const b = el("div", texte, "bulle apparait " + classe);
+      if (mention) {
+        const m = el("div", undefined, "mention");
+        m.append(icone("alerte"), el("span", mention));
+        b.append(m);
+      }
       discussion.append(b);
-      b.scrollIntoView({ behavior: "smooth" });
+      enBas();
       return b;
     }
 
-    document.getElementById("formulaire").onsubmit = async (e) => {
-      e.preventDefault();
-      const champ = document.getElementById("question");
-      const question = champ.value.trim();
-      if (!question) return;
-      champ.value = "";
+    // Produits du catalogue cités dans la réponse (liste de la Lambda + noms trouvés dans le texte)
+    function produitsCites(r) {
+      const noms = new Set((r.produits_cites || []).map(n => n.toLowerCase()));
+      const texte = (r.reponse || "").toLowerCase();
+      return catalogue.filter(p => p.produit && (noms.has(p.produit.toLowerCase()) || texte.includes(p.produit.toLowerCase()))).slice(0, 3);
+    }
+    function miniCartes(liste) {
+      if (!liste.length) return;
+      const zone = el("div", undefined, "cites apparait");
+      liste.forEach(p => {
+        const m = el("div", undefined, "carte mini");
+        const t = el("div");
+        const titre = el("b", majuscule(p.produit));
+        t.append(titre, el("span", prix(p.prix) + " le " + p.unite + (p.vendeuse ? " · " + p.vendeuse : "")));
+        m.append(tuile(p.rayon, p.photo ? "/" + p.photo : "", p.produit), t);
+        zone.append(m);
+      });
+      discussion.append(zone);
+      enBas();
+    }
+
+    function etatBouton() { bouton.disabled = occupe || !champ.value.trim(); }
+    champ.addEventListener("input", etatBouton);
+
+    async function poser(question) {
+      if (!question || occupe) return;
+      occupe = true; etatBouton();
+      document.getElementById("suggestions").hidden = true;
       bulle(question, "client");
-      const attente = bulle("…", "jaay");
+      const attente = el("div", undefined, "bulle jaay apparait");
+      attente.setAttribute("aria-label", "Jaay écrit");
+      const points = el("span", undefined, "frappe");
+      points.append(el("span"), el("span"), el("span"));
+      attente.append(points);
+      discussion.append(attente); enBas();
       try {
         const rep = await fetch(URL_ASSISTANT, {
           method: "POST", headers: { "content-type": "application/json" },
@@ -61,14 +106,48 @@
         });
         const r = await rep.json();
         attente.remove();
-        if (!rep.ok) { bulle(r.erreur || "Service indisponible.", "jaay garde"); return; }
-        bulle(r.reponse, r.bloque ? "jaay garde" : "jaay",
-              r.bloque ? "Réponse filtrée par le garde-fou" : undefined);
+        if (!rep.ok) { bulle(r.erreur || "Service indisponible.", "jaay erreur"); return; }
+        bulle(r.reponse, r.bloque ? "jaay garde" : "jaay", r.bloque ? "Réponse filtrée par le garde-fou" : undefined);
+        if (!r.bloque) miniCartes(produitsCites(r));
       } catch (err) {
         attente.remove();
-        bulle("Le service ne répond pas pour le moment.", "jaay garde");
+        bulle("Le service ne répond pas pour le moment. Réessayez dans un instant.", "jaay erreur");
+      } finally {
+        occupe = false; etatBouton(); champ.focus();
       }
+    }
+
+    document.getElementById("formulaire").onsubmit = e => {
+      e.preventDefault();
+      const question = champ.value.trim();
+      if (!question) return;
+      champ.value = "";
+      poser(question);
     };
+
+    // Suggestions construites à partir des VRAIS produits du catalogue
+    async function suggestions() {
+      try {
+        const rep = await fetch(URL_CATALOGUE);
+        if (!rep.ok) return;
+        catalogue = (await rep.json()).produits || [];
+        const zone = document.getElementById("suggestions");
+        const choix = catalogue.slice(0, 3).map(p => "Combien coûte « " + p.produit + " » ?");
+        const avecRayon = catalogue.find(p => p.rayon);
+        if (avecRayon) choix.push("Qu'avez-vous au rayon " + avecRayon.rayon + " ?");
+        zone.replaceChildren(...choix.map((q, i) => {
+          const b = el("button", q, "apparait"); b.type = "button";
+          b.style.animationDelay = i * 70 + "ms";
+          b.onclick = () => poser(q);
+          return b;
+        }));
+      } catch (e) { /* sans catalogue : pas de suggestions, l'assistant marche quand même */ }
+    }
+
+    // Question préremplie depuis un lien (assistant.html?q=...)
+    const q = new URLSearchParams(location.search).get("q");
+    if (q) { champ.value = q.slice(0, 300); etatBouton(); }
+    suggestions();
   </script>
 </body>
 </html>
