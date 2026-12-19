@@ -388,6 +388,20 @@ audio { width: 100%; margin-top: 14px; animation: apparait .5s var(--courbe) bot
 .icone-btn:hover { transform: rotate(180deg); }
 .icone-btn:active { transform: rotate(180deg) scale(.9); }
 .compteur { margin: 0 0 18px; }
+/* Choix de la liste : « À valider » / « En vitrine » */
+.vues { display: inline-flex; gap: 6px; padding: 5px; margin: 0 0 18px; border-radius: 999px; background: rgb(255 255 255 / .08); border: 1px solid rgb(255 255 255 / .14); max-width: 100%; }
+.vue { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 16px; border: 0; border-radius: 999px; background: transparent;
+       color: rgb(255 255 255 / .78); font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .3s var(--courbe), color .3s; }
+.vue:hover { color: #fff; background: rgb(255 255 255 / .08); }
+.vue[aria-selected="true"] { color: #fff; background: var(--degrade-feu); box-shadow: var(--lueur-feu); }
+.vue:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.texte-publie { margin: 14px 0 0; font-size: 14.5px; line-height: 1.55; color: var(--encre);
+                display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.fiche-publiee::before { background: var(--degrade-vert); }
+.fiche.fiche-publiee .actions { grid-template-columns: 1fr; }
+@media (min-width: 520px) { .fiche.fiche-publiee .actions { grid-template-columns: 1fr 1fr; } }
+.btn-retirer { color: var(--erreur); border-color: rgb(180 40 40 / .25); }
+.btn-retirer:hover { background: var(--erreur-clair); }
 .compteur .pastille { font-size: 13.5px; min-height: 32px; padding: 4px 14px; color: #fff; background: var(--degrade-nuit); box-shadow: var(--lueur-nuit); }
 #fiches { display: grid; gap: 16px; grid-auto-rows: 1fr; }        /* toutes les cartes ont la hauteur de la plus grande */
 #fiches > .vide { grid-row: auto; }
