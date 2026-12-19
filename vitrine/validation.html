@@ -24,7 +24,10 @@
       <h1 class="titre">Mes fiches</h1>
       <button type="button" class="icone-btn" id="actualiser" aria-label="Actualiser la liste"><span data-icone="actualiser"></span></button>
     </div>
-    <p class="compteur"><span class="pastille pastille-indigo" id="compteur" aria-live="polite">Chargement…</span></p>
+    <div class="vues" role="tablist" aria-label="Choisir la liste">
+      <button type="button" class="vue" role="tab" id="vue-brouillons" aria-selected="true"><span id="compteur" aria-live="polite">Chargement…</span></button>
+      <button type="button" class="vue" role="tab" id="vue-vitrine" aria-selected="false"><span data-icone="boutique" data-classe="ico-petit"></span><span id="compteur-vitrine">En vitrine</span></button>
+    </div>
     <p class="message" id="etat" aria-live="polite"></p>
     <div id="fiches"></div>
   </main>
@@ -44,7 +47,10 @@
     const zone = document.getElementById("fiches");
     const etat = document.getElementById("etat");
     const compteur = document.getElementById("compteur");
-    let aValider = 0;
+    const compteurVitrine = document.getElementById("compteur-vitrine");
+    let aValider = 0, enVitrine = 0;
+    let vue = "brouillons";                          // « brouillons » (à valider) ou « vitrine » (déjà publiés)
+    let brouillons = [], publies = [];
 
     class CodeRefuse extends Error {}
 
@@ -61,6 +67,7 @@
 
     function majCompteur() {
       compteur.textContent = "À valider : " + aValider;
+      compteurVitrine.textContent = "En vitrine : " + enVitrine;
     }
     function dire(zoneMsg, texte, genre) { zoneMsg.className = "message " + genre; zoneMsg.textContent = texte; }
 
@@ -245,7 +252,7 @@
           boutonPublier.replaceChildren(icone("coche"), el("span", "Publié"));
           toast("« " + infos.produit + " » est en vitrine");
           Jaay.confettis(boutonPublier);
-          aValider = Math.max(0, aValider - 1); majCompteur();
+          aValider = Math.max(0, aValider - 1); enVitrine++; majCompteur();
           setTimeout(() => { replier(carte); if (!aValider) setTimeout(vide, 450); }, 900);
         } catch (err) {
           if (err instanceof CodeRefuse) return codeRefuse();
@@ -259,10 +266,68 @@
 
     function vide() {
       const v = el("div", undefined, "carte vide apparait");
-      const lien = el("a", "Ajouter un produit", "btn btn-principal"); lien.href = "depot.html";
-      v.append(el("p", "Aucune fiche à valider pour le moment."), lien);
+      if (vue === "vitrine") {
+        v.append(el("p", "Aucun produit en vitrine pour le moment. Publiez une fiche depuis « À valider »."));
+      } else {
+        const lien = el("a", "Ajouter un produit", "btn btn-principal"); lien.href = "depot.html";
+        v.append(el("p", "Aucune fiche à valider pour le moment."), lien);
+      }
       zone.replaceChildren(v);
     }
+
+    // Carte d'un produit déjà en vitrine : on peut le RETIRER (il redevient un brouillon, rien n'est effacé)
+    function afficherPublie(p, i) {
+      const carte = el("article", undefined, "carte fiche fiche-publiee apparait");
+      carte.style.animationDelay = Math.min(i, 8) * 70 + "ms";
+      const tete = el("div", undefined, "fiche-tete");
+      const resume = el("div", undefined, "resume");
+      resume.append(
+        el("div", p.prix ? prix(p.prix) : "Prix à préciser", "prix"),
+        el("div", majuscule(p.produit || "Produit"), "nom"),
+        el("div", (p.unite ? "le " + p.unite : "") + (p.vendeuse ? " · " + p.vendeuse : ""), "details"),
+        el("span", "En vitrine", "pastille pastille-verte"));
+      tete.append(tuile(p.rayon, p.photo ? "/" + p.photo : "", p.produit || "photo"), resume);
+      carte.append(tete);
+      if (p.description) carte.append(el("p", p.description, "texte-publie"));
+      const message = el("p", "", "message"); message.setAttribute("aria-live", "polite");
+      const actions = el("div", undefined, "actions");
+      const voir = el("a", undefined, "btn"); voir.href = "index.html";
+      voir.append(icone("boutique"), el("span", "Voir la vitrine"));
+      const boutonRetirer = el("button", undefined, "btn btn-retirer"); boutonRetirer.type = "button";
+      boutonRetirer.append(icone("ranger"), el("span", "Retirer de la vitrine"));
+      actions.append(voir, boutonRetirer);
+      carte.append(message, actions);
+
+      boutonRetirer.onclick = async () => {
+        const ok = await confirmer("Retirer « " + (p.produit || "ce produit") + " » ?",
+          "Les clients ne le verront plus dans la vitrine. La fiche revient dans « À valider » : vous pourrez la corriger et la republier.", "Retirer");
+        if (!ok) return;
+        boutonRetirer.disabled = true;
+        boutonRetirer.replaceChildren(el("span", undefined, "roue"), el("span", "Retrait…"));
+        try {
+          await appeler("retirer", { id: p.id });
+          toast("« " + (p.produit || "Produit") + " » retiré de la vitrine");
+          enVitrine = Math.max(0, enVitrine - 1); aValider++; majCompteur();
+          replier(carte); if (!enVitrine) setTimeout(vide, 450);
+        } catch (err) {
+          if (err instanceof CodeRefuse) return codeRefuse();
+          dire(message, "Refusé : " + err.message, "erreur");
+          boutonRetirer.disabled = false;
+          boutonRetirer.replaceChildren(icone("ranger"), el("span", "Retirer de la vitrine"));
+        }
+      };
+      return carte;
+    }
+
+    // Changer de liste : « À valider » ou « En vitrine »
+    function choisirVue(nouvelle) {
+      vue = nouvelle;
+      document.getElementById("vue-brouillons").setAttribute("aria-selected", String(vue === "brouillons"));
+      document.getElementById("vue-vitrine").setAttribute("aria-selected", String(vue === "vitrine"));
+      charger();
+    }
+    document.getElementById("vue-brouillons").onclick = () => choisirVue("brouillons");
+    document.getElementById("vue-vitrine").onclick = () => choisirVue("vitrine");
 
     function squelettes() {
       zone.replaceChildren(...Array.from({ length: 2 }, () => {
@@ -281,16 +346,16 @@
     async function charger() {
       squelettes();
       dire(etat, "", "");
-      compteur.textContent = "Chargement…";
       try {
-        const { brouillons } = await appeler("lister", {});
-        aValider = brouillons.length; majCompteur();
-        if (!brouillons.length) vide();
-        else zone.replaceChildren(...brouillons.map(afficher));
+        // Les deux listes à chaque fois : les deux compteurs restent justes
+        [{ brouillons }, { publies }] = await Promise.all([appeler("lister", {}), appeler("publies", {})]);
+        aValider = brouillons.length; enVitrine = publies.length; majCompteur();
+        const liste = vue === "vitrine" ? publies.map(afficherPublie) : brouillons.map(afficher);
+        if (!liste.length) vide(); else zone.replaceChildren(...liste);
       } catch (err) {
         if (err instanceof CodeRefuse) return codeRefuse();
         zone.replaceChildren();
-        compteur.textContent = "À valider : ?";
+        compteur.textContent = "À valider : ?"; compteurVitrine.textContent = "En vitrine : ?";
         dire(etat, "Service indisponible (" + err.message + "). Appuyez sur ↻ pour réessayer.", "erreur");
       }
     }
