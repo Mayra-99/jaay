@@ -17,6 +17,7 @@
   <main class="colonne ecran">
     <h1 class="titre">Une question sur un produit ?</h1>
     <p class="sous-titre">L'assistant répond à partir des produits publiés par les vendeuses.</p>
+    <button class="btn-appel" id="bouton-appel" type="button" hidden><span data-icone="telephone" data-classe="ico-petit"></span>Appeler Jaay</button>
     <div id="discussion" aria-live="polite">
       <div class="bulle jaay">Bonjour ! Je connais les produits publiés par les vendeuses de Tilène. Que cherchez-vous ?</div>
     </div>
@@ -24,9 +25,17 @@
   </main>
 
   <div class="saisie">
+    <p class="direct-texte" id="vocal-direct" aria-live="polite" hidden></p>
     <form id="formulaire">
       <label class="sr" for="question">Votre question</label>
       <input class="champ" id="question" maxlength="300" placeholder="Votre question…" autocomplete="off" enterkeyhint="send">
+      <button class="micro-question" id="bouton-micro" type="button" aria-label="Poser la question à voix haute" hidden><span data-icone="micro"></span></button>
+      <div class="barre-vocale" id="barre-vocale" hidden>
+        <button class="btn-lien" id="vocal-annuler" type="button">Annuler</button>
+        <span class="enregistrement" aria-live="polite"><span class="point-rouge" aria-hidden="true"></span><span id="vocal-chrono">0:00</span></span>
+        <div class="onde" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+        <button class="vocal-fini" id="vocal-fini" type="button" aria-label="Arrêter l'enregistrement et écrire la question"><span data-icone="stop"></span></button>
+      </div>
       <button class="envoyer" id="bouton-envoyer" type="submit" aria-label="Envoyer la question" disabled><span data-icone="envoyer"></span></button>
     </form>
   </div>
@@ -38,6 +47,17 @@
     </div>
   </nav>
 
+  <div class="appel" id="appel" role="dialog" aria-modal="true" aria-labelledby="appel-titre" hidden>
+    <div class="appel-haut"><span id="appel-titre">Appel avec Jaay</span><span class="appel-chrono" id="appel-chrono">0:00</span></div>
+    <div class="appel-avatar" id="appel-avatar" data-etat="connexion" aria-hidden="true"><span>J</span></div>
+    <p class="appel-etat" id="appel-etat" aria-live="polite">Connexion…</p>
+    <div class="appel-sous-titres">
+      <p class="vous" id="appel-vous"></p>
+      <p class="jaay" id="appel-jaay"></p>
+    </div>
+    <button class="raccrocher" id="raccrocher" type="button" aria-label="Raccrocher"><span data-icone="telephone"></span></button>
+  </div>
+
   <script src="jaay.js"></script>
   <script>
     // L'adresse de la Lambda « assistant » (URL de fonction). Ce n'est pas un secret.
@@ -48,7 +68,7 @@
     const discussion = document.getElementById("discussion");
     const champ = document.getElementById("question");
     const bouton = document.getElementById("bouton-envoyer");
-    let catalogue = [], occupe = false;
+    let catalogue = [], occupe = false, appelActif = false;
 
     function enBas() { window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" }); }
 
@@ -89,7 +109,7 @@
     champ.addEventListener("input", etatBouton);
 
     async function poser(question) {
-      if (!question || occupe) return;
+      if (!question || occupe) return null;
       occupe = true; etatBouton();
       document.getElementById("suggestions").hidden = true;
       bulle(question, "client");
@@ -106,14 +126,17 @@
         });
         const r = await rep.json();
         attente.remove();
-        if (!rep.ok) { bulle(r.erreur || "Service indisponible.", "jaay erreur"); return; }
+        if (!rep.ok) { bulle(r.erreur || "Service indisponible.", "jaay erreur"); return r.erreur || "Service indisponible."; }
         bulle(r.reponse, r.bloque ? "jaay garde" : "jaay", r.bloque ? "Réponse filtrée par le garde-fou" : undefined);
         if (!r.bloque) miniCartes(produitsCites(r));
+        return r.reponse;
       } catch (err) {
         attente.remove();
         bulle("Le service ne répond pas pour le moment. Réessayez dans un instant.", "jaay erreur");
+        return "Le service ne répond pas pour le moment. Réessayez dans un instant.";
       } finally {
-        occupe = false; etatBouton(); champ.focus();
+        occupe = false; etatBouton();
+        if (!appelActif) champ.focus();               // pendant un appel, pas de clavier qui s'ouvre
       }
     }
 
@@ -124,6 +147,348 @@
       champ.value = "";
       poser(question);
     };
+
+    // ---------- Question à voix haute ----------
+    // On ENREGISTRE la voix (comme le vocal de la vendeuse) jusqu'à « Terminé », puis la Lambda
+    // « question » la fait écrire par Transcribe (fr-FR + carnet du marché) et renvoie le texte.
+    // Le texte arrive dans le champ : la cliente le relit, le corrige si besoin, puis l'envoie.
+    const URL_QUESTION = "https://6u5ryuaonh5bbjenqs7stwnjwq0drlpt.lambda-url.eu-west-1.on.aws/";
+    const DUREE_MAX = 60;                                          // secondes : arrêt automatique
+    const micro = document.getElementById("bouton-micro");
+    const barre = document.getElementById("barre-vocale");
+    const formulaire = document.getElementById("formulaire");
+    const chronoVocal = document.getElementById("vocal-chrono");
+    let enregistreur = null, morceaux = [], annule = false, debutVocal = 0, minuteurVocal = null;
+
+    function formatAudio(type) {                                   // ce que Transcribe doit savoir
+      if (type.includes("mp4") || type.includes("aac")) return "m4a";   // iPhone (Safari)
+      if (type.includes("webm")) return "webm";                         // Chrome, Android
+      if (type.includes("ogg")) return "ogg";                           // Firefox
+      return "m4a";
+    }
+    function modeEnregistrement(actif) {
+      formulaire.classList.toggle("enregistre", actif);
+      barre.hidden = !actif;
+      champ.hidden = micro.hidden = bouton.hidden = actif;
+    }
+    function tic() {
+      const s = Math.floor((Date.now() - debutVocal) / 1000);
+      chronoVocal.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+      if (s >= DUREE_MAX && enregistreur && enregistreur.state === "recording") enregistreur.stop();
+    }
+    function enBase64(blob) {
+      return new Promise((ok, ko) => {
+        const lecteur = new FileReader();
+        lecteur.onload = () => ok(String(lecteur.result).split(",")[1] || "");
+        lecteur.onerror = () => ko(lecteur.error);
+        lecteur.readAsDataURL(blob);
+      });
+    }
+    async function transcrire(blob, type) {
+      micro.disabled = true; micro.classList.add("occupe");
+      micro.replaceChildren(el("span", undefined, "roue"));
+      champ.value = ""; champ.disabled = true;
+      const ancien = champ.placeholder; champ.placeholder = "J'écris votre question…";
+      etatBouton();
+      try {
+        const rep = await fetch(URL_QUESTION, {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ audio: await enBase64(blob), format: formatAudio(type) })
+        });
+        const donnees = await rep.json();
+        if (!rep.ok) throw new Error(donnees.erreur || ("code " + rep.status));
+        if (!donnees.texte) { Jaay.toast("Je n'ai rien entendu. Réessayez.", 3000); return; }
+        champ.value = donnees.texte.slice(0, 300);
+        Jaay.toast("Vérifiez le texte, puis envoyez.");
+      } catch (err) {
+        Jaay.toast("Écoute impossible : " + err.message, 3600);
+      } finally {
+        champ.disabled = false; champ.placeholder = ancien;
+        micro.disabled = false; micro.classList.remove("occupe");
+        micro.replaceChildren(icone("micro"));
+        etatBouton(); champ.focus();
+      }
+    }
+
+    // ---------- Transcribe EN DIRECT : le texte s'écrit pendant qu'on parle ----------
+    // La Lambda donne une adresse wss:// signée (5 min). On y envoie la voix en petits paquets
+    // (PCM 16 kHz) emballés au format « event stream » d'AWS, et on reçoit le texte au fil de l'eau.
+    const directTexte = document.getElementById("vocal-direct");
+    const TABLE_CRC = Array.from({ length: 256 }, (_, n) => {
+      let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0;
+    });
+    function crc32(octets) {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < octets.length; i++) c = TABLE_CRC[(c ^ octets[i]) & 0xFF] ^ (c >>> 8);
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+    const encodeur = new TextEncoder(), decodeur = new TextDecoder();
+    function emballer(audio) {                         // un « AudioEvent » au format event stream
+      const entetes = [[":content-type", "application/octet-stream"], [":event-type", "AudioEvent"], [":message-type", "event"]]
+        .map(([nom, valeur]) => {
+          const n = encodeur.encode(nom), v = encodeur.encode(valeur);
+          const e = new Uint8Array(1 + n.length + 3 + v.length);
+          e[0] = n.length; e.set(n, 1); e[1 + n.length] = 7;                     // 7 = texte
+          new DataView(e.buffer).setUint16(2 + n.length, v.length); e.set(v, 4 + n.length);
+          return e;
+        });
+      const tailleEntetes = entetes.reduce((t, e) => t + e.length, 0);
+      const total = 12 + tailleEntetes + audio.length + 4;
+      const m = new Uint8Array(total), vue = new DataView(m.buffer);
+      vue.setUint32(0, total); vue.setUint32(4, tailleEntetes); vue.setUint32(8, crc32(m.subarray(0, 8)));
+      let pos = 12; for (const e of entetes) { m.set(e, pos); pos += e.length; }
+      m.set(audio, pos);
+      vue.setUint32(total - 4, crc32(m.subarray(0, total - 4)));
+      return m;
+    }
+    function deballer(tampon) {                        // message reçu -> { entetes, json }
+      const m = new Uint8Array(tampon), vue = new DataView(tampon);
+      const total = vue.getUint32(0), tailleEntetes = vue.getUint32(4), entetes = {};
+      let pos = 12;
+      while (pos < 12 + tailleEntetes) {
+        const n = m[pos]; const nom = decodeur.decode(m.subarray(pos + 1, pos + 1 + n)); pos += 1 + n;
+        const type = m[pos]; pos += 1;
+        if (type !== 7) break;                         // AWS n'envoie ici que du texte
+        const l = vue.getUint16(pos); entetes[nom] = decodeur.decode(m.subarray(pos + 2, pos + 2 + l)); pos += 2 + l;
+      }
+      const charge = decodeur.decode(m.subarray(12 + tailleEntetes, total - 4));
+      return { entetes, json: charge ? JSON.parse(charge) : {} };
+    }
+    function en16k(entree, frequence) {                // micro (44,1 ou 48 kHz) -> 16 kHz, entiers 16 bits
+      const rapport = frequence / 16000, n = Math.floor(entree.length / rapport);
+      const sortie = new Uint8Array(n * 2), vue = new DataView(sortie.buffer);
+      for (let i = 0; i < n; i++) {
+        const debut = Math.floor(i * rapport), fin = Math.min(entree.length, Math.floor((i + 1) * rapport));
+        let somme = 0; for (let j = debut; j < fin; j++) somme += entree[j];
+        const x = Math.max(-1, Math.min(1, somme / Math.max(1, fin - debut)));
+        vue.setInt16(i * 2, x < 0 ? x * 0x8000 : x * 0x7FFF, true);          // petit-boutiste
+      }
+      return sortie;
+    }
+    function afficherDirect(texte) {
+      directTexte.textContent = texte;
+      directTexte.hidden = !texte;
+      directTexte.scrollTop = directTexte.scrollHeight;                        // toujours la fin visible
+    }
+    // Démarre le direct sur le flux du micro ; renvoie { terminer(), arreter() }
+    // options (mode appel) : garderContexte, surTexte(t), surPartiel(), surFinale()
+    function demarrerDirect(flux, contexte, options = {}) {
+      const etat = { finals: [], partiel: "", pret: false, erreur: null, ws: null, enAttente: [] };
+      const texte = () => (etat.finals.join(" ") + " " + etat.partiel).trim();
+      const source = contexte.createMediaStreamSource(flux);
+      const traitement = contexte.createScriptProcessor(4096, 1, 1);
+      traitement.onaudioprocess = e => {
+        const paquet = emballer(en16k(e.inputBuffer.getChannelData(0), contexte.sampleRate));
+        if (etat.pret) etat.ws.send(paquet); else if (etat.enAttente.length < 200) etat.enAttente.push(paquet);
+      };
+      source.connect(traitement); traitement.connect(contexte.destination);
+      const ouvert = (async () => {
+        const rep = await fetch(URL_QUESTION, { method: "POST", headers: { "content-type": "application/json" },
+                                                body: JSON.stringify({ action: "direct" }) });
+        if (!rep.ok) throw new Error("adresse refusée (" + rep.status + ")");
+        const { url } = await rep.json();
+        await new Promise((ok, ko) => {
+          const ws = new WebSocket(url); ws.binaryType = "arraybuffer"; etat.ws = ws;
+          ws.onopen = () => { etat.pret = true; etat.enAttente.forEach(p => ws.send(p)); etat.enAttente = []; ok(); };
+          ws.onerror = () => ko(new Error("connexion impossible"));
+          ws.onmessage = ev => {
+            const { entetes, json } = deballer(ev.data);
+            if (entetes[":message-type"] !== "event") { etat.erreur = json.Message || entetes[":exception-type"] || "erreur"; return; }
+            for (const r of (json.Transcript && json.Transcript.Results) || []) {
+              const t = (r.Alternatives && r.Alternatives[0] && r.Alternatives[0].Transcript) || "";
+              if (r.IsPartial) { etat.partiel = t; if (options.surPartiel) options.surPartiel(); }
+              else { if (t) etat.finals.push(t); etat.partiel = ""; if (options.surFinale) options.surFinale(); }
+            }
+            (options.surTexte || afficherDirect)(texte());
+          };
+        });
+      })().catch(err => { etat.erreur = err.message; });
+      function couper() {
+        try { traitement.disconnect(); source.disconnect(); } catch (e) {}
+        if (!options.garderContexte) contexte.close().catch(() => {});
+      }
+      return {
+        // Fin de parole : paquet vide = « j'ai fini », puis on attend les derniers mots (2,5 s au plus)
+        async terminer() {
+          couper();
+          await ouvert;
+          if (!etat.pret || etat.erreur) return null;
+          const ws = etat.ws;
+          ws.send(emballer(new Uint8Array(0)));
+          await new Promise(ok => { ws.onclose = ok; setTimeout(ok, etat.partiel ? 2500 : (options.attenteFin || 2500)); });
+          try { ws.close(); } catch (e) {}
+          return etat.erreur ? null : texte();
+        },
+        arreter() { couper(); ouvert.then(() => { try { etat.ws.close(); } catch (e) {} }); }
+      };
+    }
+
+    if (navigator.mediaDevices && window.MediaRecorder) {
+      micro.hidden = false;
+      micro.onclick = async () => {
+        // Le « contexte audio » doit naître pendant l'appui (exigence de Safari sur iPhone)
+        const Contexte = window.AudioContext || window.webkitAudioContext;
+        const contexte = Contexte ? new Contexte() : null;
+        let flux;
+        try { flux = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+        catch (err) { if (contexte) contexte.close(); Jaay.toast("Micro refusé : autorisez-le dans le navigateur.", 3200); return; }
+        morceaux = []; annule = false;
+        let direct = null;
+        try { if (contexte) { await contexte.resume(); direct = demarrerDirect(flux, contexte); } } catch (e) { direct = null; }
+        enregistreur = new MediaRecorder(flux);
+        enregistreur.ondataavailable = e => { if (e.data.size > 0) morceaux.push(e.data); };
+        enregistreur.onstop = async () => {
+          clearInterval(minuteurVocal);
+          const type = (enregistreur.mimeType || "audio/mp4").split(";")[0];
+          const blob = new Blob(morceaux, { type });
+          if (annule) {
+            if (direct) direct.arreter();
+            flux.getTracks().forEach(piste => piste.stop());
+            modeEnregistrement(false); afficherDirect(""); champ.focus(); return;
+          }
+          // 1. Le direct : le texte est déjà là (ou presque)
+          const texteDirect = direct ? await direct.terminer() : null;
+          flux.getTracks().forEach(piste => piste.stop());          // éteindre le micro
+          modeEnregistrement(false); afficherDirect("");
+          if (texteDirect) {
+            champ.value = texteDirect.slice(0, 300); etatBouton(); champ.focus();
+            Jaay.toast("Vérifiez le texte, puis envoyez.");
+            return;
+          }
+          // 2. Roue de secours : l'enregistrement complet, écrit en différé
+          if (Date.now() - debutVocal < 800 || blob.size < 1000) { Jaay.toast("Trop court : parlez puis appuyez sur stop.", 3000); return; }
+          transcrire(blob, type);
+        };
+        enregistreur.start(250);
+        debutVocal = Date.now(); tic(); minuteurVocal = setInterval(tic, 250);
+        modeEnregistrement(true);
+        document.getElementById("vocal-fini").focus();
+      };
+      document.getElementById("vocal-fini").onclick = () => { if (enregistreur) enregistreur.stop(); };
+      document.getElementById("vocal-annuler").onclick = () => { annule = true; if (enregistreur) enregistreur.stop(); };
+    }
+
+    // ---------- Mode APPEL : on parle, Jaay répond à voix haute, puis réécoute ----------
+    // Un tour = écoute en direct (Transcribe) -> fin de phrase (1,2 s sans nouveau mot) ->
+    // question à l'assistant (Bedrock, mêmes règles et garde-fou) -> réponse lue par Polly.
+    // Pendant que Jaay parle, la voix de la cliente n'est pas envoyée (pas d'écho).
+    const boutonAppel = document.getElementById("bouton-appel");
+    const fenAppel = document.getElementById("appel");
+    const avatar = document.getElementById("appel-avatar");
+    const etatAppel = document.getElementById("appel-etat");
+    const vousAppel = document.getElementById("appel-vous");
+    const jaayAppel = document.getElementById("appel-jaay");
+    const chronoAppel = document.getElementById("appel-chrono");
+    let appelFlux = null, appelCtx = null, appelDirect = null, appelSon = null, finTour = null, minuteurAppel = null, debutAppel = 0;
+
+    function etatDAppel(nom, texte) { avatar.dataset.etat = nom; etatAppel.textContent = texte; }
+    function duree() {
+      const s = Math.floor((Date.now() - debutAppel) / 1000);
+      return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    }
+    async function direAVoixHaute(texte) {          // Polly -> mp3 -> haut-parleur
+      jaayAppel.textContent = texte;
+      etatDAppel("parle", "Jaay parle…");
+      try {
+        const rep = await fetch(URL_QUESTION, { method: "POST", headers: { "content-type": "application/json" },
+                                                body: JSON.stringify({ action: "parler", texte }) });
+        const d = await rep.json();
+        if (!rep.ok || !d.audio) throw new Error(d.erreur || "code " + rep.status);
+        const octets = Uint8Array.from(atob(d.audio), c => c.charCodeAt(0));
+        const tampon = await appelCtx.decodeAudioData(octets.buffer);
+        if (!appelActif) return;
+        await new Promise(fini => {
+          const src = appelCtx.createBufferSource();
+          src.buffer = tampon; src.connect(appelCtx.destination); src.onended = fini;
+          appelSon = src; src.start();
+        });
+      } catch (err) {
+        if (appelActif) await new Promise(ok => setTimeout(ok, 1800));      // pas de voix : le sous-titre suffit
+      } finally { appelSon = null; }
+    }
+    // Écoute un tour de parole ; renvoie le texte, "" si rien entendu, null si l'écoute est impossible
+    function ecouterUnTour() {
+      return new Promise(resoudre => {
+        finTour = resoudre;
+        let finPhrase = null, plafond = null;
+        let attente = setTimeout(() => finir(), 12000);          // 12 s sans un mot : tour vide
+        const finir = async () => {
+          clearTimeout(finPhrase); clearTimeout(plafond); clearTimeout(attente);
+          const d = appelDirect; appelDirect = null;
+          if (!d) return;
+          const t = await d.terminer();
+          if (finTour === resoudre) { finTour = null; resoudre(t); }
+        };
+        vousAppel.textContent = "";
+        appelDirect = demarrerDirect(appelFlux, appelCtx, {
+          garderContexte: true, attenteFin: 500,           // la phrase est déjà finie : on n'attend presque pas
+          surTexte: t => { vousAppel.textContent = t; },
+          surPartiel: () => {
+            clearTimeout(finPhrase);
+            if (attente) { clearTimeout(attente); attente = null; plafond = setTimeout(finir, 30000); }   // 30 s max par tour
+          },
+          surFinale: () => { clearTimeout(finPhrase); finPhrase = setTimeout(finir, 1200); }   // 1,2 s de silence = à vous
+        });
+      });
+    }
+    async function boucleAppel() {
+      await direAVoixHaute("Bonjour, ici Jaay, le marché de Tilène. Que cherchez-vous ?");
+      let vides = 0;
+      while (appelActif) {
+        etatDAppel("ecoute", "Je vous écoute…");
+        const texte = await ecouterUnTour();
+        if (!appelActif) break;
+        if (texte === null) { await direAVoixHaute("Je n'arrive pas à vous écouter. Essayez le micro ou écrivez votre question."); break; }
+        if (!texte) {
+          if (++vides >= 2) { await direAVoixHaute("Je ne vous entends pas. Je raccroche, à bientôt !"); break; }
+          await direAVoixHaute("Je ne vous entends pas. Parlez quand vous voulez.");
+          continue;
+        }
+        vides = 0;
+        etatDAppel("reflechit", "Je réfléchis…");
+        const reponse = await poser(texte);
+        if (!appelActif) break;
+        await direAVoixHaute(reponse || "Désolé, je n'ai pas de réponse.");
+      }
+      raccrocher();
+    }
+    function raccrocher() {
+      if (fenAppel.hidden) return;
+      appelActif = false;
+      try { if (appelSon) appelSon.stop(); } catch (e) {}
+      if (appelDirect) { appelDirect.arreter(); appelDirect = null; }
+      if (finTour) { const f = finTour; finTour = null; f(""); }
+      if (appelFlux) appelFlux.getTracks().forEach(piste => piste.stop());
+      if (appelCtx) appelCtx.close().catch(() => {});
+      appelFlux = appelCtx = null;
+      clearInterval(minuteurAppel);
+      fenAppel.hidden = true; document.body.classList.remove("en-appel");
+      document.removeEventListener("keydown", toucheAppel);
+      Jaay.toast("Appel terminé · " + duree());
+      boutonAppel.focus();
+    }
+    function toucheAppel(e) {
+      if (e.key === "Escape") raccrocher();
+      if (e.key === "Tab") { e.preventDefault(); document.getElementById("raccrocher").focus(); }   // seul bouton de la fenêtre
+    }
+    if (navigator.mediaDevices && (window.AudioContext || window.webkitAudioContext) && window.WebSocket) {
+      boutonAppel.hidden = false;
+      boutonAppel.onclick = async () => {
+        appelCtx = new (window.AudioContext || window.webkitAudioContext)();   // pendant l'appui (Safari)
+        try { appelFlux = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+        catch (err) { appelCtx.close(); appelCtx = null; Jaay.toast("Micro refusé : autorisez-le dans le navigateur.", 3200); return; }
+        await appelCtx.resume();
+        appelActif = true;
+        vousAppel.textContent = ""; jaayAppel.textContent = "";
+        fenAppel.hidden = false; document.body.classList.add("en-appel");
+        debutAppel = Date.now(); chronoAppel.textContent = "0:00";
+        minuteurAppel = setInterval(() => { chronoAppel.textContent = duree(); }, 500);
+        document.addEventListener("keydown", toucheAppel);
+        document.getElementById("raccrocher").focus();
+        boucleAppel();
+      };
+      document.getElementById("raccrocher").onclick = raccrocher;
+    }
 
     // Suggestions construites à partir des VRAIS produits du catalogue
     async function suggestions() {
