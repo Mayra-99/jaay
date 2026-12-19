@@ -198,7 +198,16 @@
   // Bouton « Quitter » : efface le code puis retour à la vitrine
   function brancherQuitter() {
     document.querySelectorAll("[data-quitter]").forEach(b => {
-      b.addEventListener("click", e => { e.preventDefault(); code.effacer(); location.href = "index.html"; });
+      b.addEventListener("click", async e => {
+        e.preventDefault();
+        // Une fois dans l'espace (code accepté), on demande confirmation : il faudra retaper le code
+        if (document.body.classList.contains("connecte")) {
+          const ok = await confirmer("Quitter l'espace vendeuse ?",
+            "Votre code sera oublié sur cet appareil. Il faudra le retaper pour revenir.", "Quitter");
+          if (!ok) return;
+        }
+        code.effacer(); location.href = "index.html";
+      });
     });
   }
 
