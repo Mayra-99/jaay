@@ -5,11 +5,13 @@
 # (Bedrock, API Converse) lui propose une description de 2-3 phrases ;
 # elle relit, corrige, puis PUBLIE. Rien n'est publié sans elle.
 #
-# 3 actions, toutes en POST JSON avec le code vendeuse :
+# 5 actions, toutes en POST JSON avec le code vendeuse :
 #   {"action": "lister",  "code": "..."}                      -> les brouillons
 #   {"action": "rediger", "code": "...", "id": "..."}         -> description proposée
 #   {"action": "publier", "code": "...", "id": "...", "produit": ..., "prix": ...,
 #    "unite": ..., "vendeuse": ..., "description": ...}        -> statut = publie
+#   {"action": "publies", "code": "..."}                      -> les produits en vitrine
+#   {"action": "retirer", "code": "...", "id": "..."}         -> statut = brouillon (sort de la vitrine)
 #
 # Droits de son rôle : lire et mettre à jour jaay-produits, lire entrees/,
 # copier la photo dans photos/, appeler UN modèle Bedrock et le garde-fou.
@@ -86,19 +88,27 @@ def fiche_en_texte(fiche):
     return "\n".join(lignes)
 
 
-# ---------------------------- Les 3 actions ----------------------------
-def lister():
-    """Les fiches en brouillon, avec un lien de 10 min pour voir la photo (entrees/ reste privé)."""
+# ---------------------------- Les 5 actions ----------------------------
+def toutes_les_fiches():
+    """Lire toute la table, page par page (un Scan rend au plus 1 Mo à la fois)."""
     fiches, rep = [], TABLE.scan()
     fiches.extend(rep.get("Items", []))
     while "LastEvaluatedKey" in rep:
         rep = TABLE.scan(ExclusiveStartKey=rep["LastEvaluatedKey"])
         fiches.extend(rep.get("Items", []))
-    brouillons = [f for f in fiches if f.get("statut") == "brouillon"]
+    return fiches
+
+
+def lister():
+    """Les fiches en brouillon, avec un lien de 10 min pour voir la photo (entrees/ reste privé)."""
+    brouillons = [f for f in toutes_les_fiches() if f.get("statut") == "brouillon"]
     for f in brouillons:
-        if str(f.get("photo", "")).startswith("entrees/"):
-            f["photo_url"] = S3.generate_presigned_url("get_object", Params={"Bucket": BUCKET, "Key": f["photo"]},
+        photo = str(f.get("photo", ""))
+        if photo.startswith("entrees/"):
+            f["photo_url"] = S3.generate_presigned_url("get_object", Params={"Bucket": BUCKET, "Key": photo},
                                                        ExpiresIn=600)
+        elif photo.startswith("photos/"):              # fiche retirée de la vitrine : photo déjà publique
+            f["photo_url"] = "/" + photo
     brouillons.sort(key=lambda f: f["id"], reverse=True)               # les plus récents d'abord
     return reponse(200, {"brouillons": brouillons})
 
@@ -185,6 +195,29 @@ def publier(corps):
     return reponse(200, {"publie": True, "id": depot_id, "photo": photo})
 
 
+def publies():
+    """Les produits visibles dans la vitrine (statut = publie), par ordre alphabétique."""
+    produits = [f for f in toutes_les_fiches() if f.get("statut") == "publie"]
+    produits.sort(key=lambda f: str(f.get("produit", "")).lower())
+    return reponse(200, {"publies": produits})
+
+
+def retirer(depot_id):
+    """Sortir un produit de la vitrine : il redevient un brouillon (rien n'est effacé).
+    Son texte publié devient la proposition, pour pouvoir le republier tel quel."""
+    try:
+        TABLE.update_item(
+            Key={"id": depot_id},
+            UpdateExpression="SET statut = :brouillon, description_proposee = if_not_exists(description, :vide)",
+            ConditionExpression="statut = :publie",          # seulement si le produit est en vitrine
+            ExpressionAttributeValues={":brouillon": "brouillon", ":publie": "publie", ":vide": ""},
+        )
+    except TABLE.meta.client.exceptions.ConditionalCheckFailedException:
+        return reponse(409, {"erreur": "ce produit n'est pas (ou plus) dans la vitrine"})
+    print(json.dumps({"action": "retirer", "id": depot_id}, ensure_ascii=False))
+    return reponse(200, {"retire": True, "id": depot_id})
+
+
 def lambda_handler(event, context):
     try:
         corps = json.loads(event.get("body") or "{}")
@@ -200,4 +233,8 @@ def lambda_handler(event, context):
         return rediger(str(corps.get("id", "")))
     if action == "publier":
         return publier(corps)
-    return reponse(400, {"erreur": "action inconnue (lister, rediger ou publier)"})
+    if action == "publies":
+        return publies()
+    if action == "retirer":
+        return retirer(str(corps.get("id", "")))
+    return reponse(400, {"erreur": "action inconnue (lister, rediger, publier, publies ou retirer)"})
