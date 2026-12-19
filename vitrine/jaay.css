@@ -336,6 +336,35 @@ textarea.champ { min-height: 116px; resize: vertical; line-height: 1.55; }
 .envoyer:hover:not(:disabled) .ico { transform: translateY(-2px); }
 .envoyer:active:not(:disabled) { transform: scale(.88); }
 .envoyer:disabled { opacity: .45; filter: grayscale(.4); cursor: not-allowed; box-shadow: none; }
+/* Bouton micro de l'assistant : poser la question à voix haute */
+.micro-question { width: 48px; height: 48px; flex: none; border-radius: 50%; border: 1px solid var(--trait); background: #fff; color: var(--indigo);
+                  display: grid; place-items: center; cursor: pointer; transition: transform .25s var(--ressort), background .3s; }
+.micro-question:hover { background: var(--indigo-clair); }
+.micro-question:active { transform: scale(.9); }
+.micro-question:focus-visible { outline: 3px solid var(--indigo); outline-offset: 2px; }
+.micro-question:disabled { cursor: wait; }
+/* Pendant l'enregistrement : la barre de saisie devient une barre vocale */
+.barre-vocale { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 48px; padding-left: 6px; }
+.barre-vocale .btn-lien { min-height: 44px; }
+.barre-vocale .enregistrement { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--encre); }
+.point-rouge { width: 10px; height: 10px; border-radius: 50%; background: #e0303a; animation: clignote 1s ease-in-out infinite; }
+@keyframes clignote { 50% { opacity: .25; } }
+.barre-vocale .onde { flex: 1; justify-content: center; height: 26px; }
+/* Bouton « stop » : un carré dans un rond rouge, comme sur un enregistreur */
+.vocal-fini { width: 48px; height: 48px; flex: none; border-radius: 50%; border: 0; color: #fff; background: #e0303a; cursor: pointer;
+              display: grid; place-items: center; box-shadow: 0 0 0 0 rgb(224 48 58 / .45); animation: stop-pouls 1.6s ease-in-out infinite;
+              transition: transform .2s var(--ressort), background .2s; }
+.vocal-fini .ico { width: 22px; height: 22px; }
+.vocal-fini:hover { background: #c4222b; }
+.vocal-fini:active { transform: scale(.88); }
+.vocal-fini:focus-visible { outline: 3px solid #e0303a; outline-offset: 3px; }
+@keyframes stop-pouls { 50% { box-shadow: 0 0 0 9px rgb(224 48 58 / 0); } }
+@media (prefers-reduced-motion: reduce) { .vocal-fini { animation: none; } }
+/* Texte reconnu en direct, au-dessus de la barre (les 3 dernières lignes) */
+.direct-texte { margin: 0 14px 8px; padding: 10px 14px; max-height: 4.9em; overflow: hidden; border-radius: 18px; font-size: 15px; line-height: 1.55;
+                color: var(--encre); background: rgb(255 255 255 / .96); box-shadow: var(--ombre-2); animation: apparait .3s var(--courbe) both; }
+.saisie form.enregistre { box-shadow: 0 0 0 4px rgb(214 51 108 / .25), var(--ombre-2); }
+@media (prefers-reduced-motion: reduce) { .point-rouge { animation: none; } }
 
 /* =====================================================================
    ESPACE VENDEUSE : AJOUTER
@@ -544,3 +573,41 @@ html::before { content: ""; position: fixed; inset: 0; z-index: -2;
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Mode appel de l'assistant ---------- */
+.btn-appel { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 4px 0 16px; padding: 0 18px; border-radius: 999px; border: 0;
+             color: #fff; font-weight: 700; font-size: 15px; cursor: pointer; background: var(--degrade-vert); box-shadow: var(--lueur-vert);
+             transition: transform .25s var(--ressort); }
+.btn-appel:hover { transform: translateY(-2px); }
+.btn-appel:active { transform: scale(.95); }
+.btn-appel:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.btn-appel .ico { width: 18px; height: 18px; }
+body.en-appel { overflow: hidden; }
+.appel { position: fixed; inset: 0; z-index: 95; display: flex; flex-direction: column; align-items: center; gap: 18px;
+         padding: calc(22px + env(safe-area-inset-top)) 22px calc(30px + env(safe-area-inset-bottom));
+         color: #fff; background: radial-gradient(120% 70% at 50% 0%, #3b2a6e 0%, #10142e 60%); animation: fondu .3s ease both; }
+.appel-haut { width: 100%; max-width: 520px; display: flex; justify-content: space-between; font-size: 14px; color: rgb(255 255 255 / .75); }
+.appel-chrono { font-variant-numeric: tabular-nums; font-weight: 700; color: #fff; }
+.appel-avatar { position: relative; margin-top: 6vh; width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center;
+                background: var(--degrade-feu); box-shadow: 0 20px 60px -15px rgb(232 105 46 / .7); }
+.appel-avatar span { font-family: var(--serif); font-size: 60px; font-weight: 700; }
+.appel-avatar::before, .appel-avatar::after { content: ""; position: absolute; inset: -14px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .35); opacity: 0; }
+.appel-avatar[data-etat="ecoute"]::before { animation: onde-appel 1.8s ease-out infinite; }
+.appel-avatar[data-etat="ecoute"]::after { animation: onde-appel 1.8s ease-out .9s infinite; }
+.appel-avatar[data-etat="parle"] { animation: parle 0.5s ease-in-out infinite alternate; }
+.appel-avatar[data-etat="reflechit"]::before { opacity: 1; inset: -10px; border-color: transparent; border-top-color: #fff; animation: tourne 1s linear infinite; }
+@keyframes onde-appel { from { transform: scale(.9); opacity: .9; } to { transform: scale(1.45); opacity: 0; } }
+@keyframes parle { to { transform: scale(1.06); box-shadow: 0 20px 70px -10px rgb(232 105 46 / .95); } }
+.appel-etat { margin: 6px 0 0; font-size: 18px; font-weight: 600; }
+.appel-sous-titres { width: 100%; max-width: 520px; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; }
+.appel-sous-titres p { margin: 0; padding: 10px 14px; border-radius: 16px; font-size: 15px; line-height: 1.5; max-height: 6.2em; overflow: hidden; }
+.appel-sous-titres p:empty { display: none; }
+.appel-sous-titres .vous { align-self: flex-end; max-width: 85%; background: rgb(255 255 255 / .14); }
+.appel-sous-titres .jaay { align-self: flex-start; max-width: 85%; background: #fff; color: var(--encre); }
+.raccrocher { width: 72px; height: 72px; flex: none; border-radius: 50%; border: 0; color: #fff; background: #e0303a; cursor: pointer;
+              display: grid; place-items: center; box-shadow: 0 12px 30px -8px rgb(224 48 58 / .8); transition: transform .2s var(--ressort); }
+.raccrocher .ico { width: 32px; height: 32px; transform: rotate(135deg); }
+.raccrocher:hover { background: #c4222b; }
+.raccrocher:active { transform: scale(.9); }
+.raccrocher:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { .appel-avatar, .appel-avatar::before, .appel-avatar::after { animation: none !important; } }
