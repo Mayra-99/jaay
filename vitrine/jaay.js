@@ -151,7 +151,10 @@
   // Écran d'entrée de l'espace vendeuse : demande le code une seule fois par onglet.
   // suite(code) est appelée quand un code est connu. messageErreur : affiché si le code a été refusé.
   // verifier(code) : facultatif, renvoie une promesse true (code accepté) / false (refusé).
-  function entreeVendeuse(zone, suite, messageErreur, verifier) {
+  function entreeVendeuse(zone, suiteDemandee, messageErreur, verifier) {
+    // Les onglets Ajouter / Mes fiches n'apparaissent qu'une fois le code accepté (classe « connecte »)
+    document.body.classList.remove("connecte");
+    const suite = v => { document.body.classList.add("connecte"); suiteDemandee(v); };
     const deja = code.lire();
     if (deja && !messageErreur) { suite(deja); return; }
     const bloc = el("section", undefined, "acces colonne ecran");
