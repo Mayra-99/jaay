@@ -229,6 +229,14 @@ textarea.champ { min-height: 116px; resize: vertical; line-height: 1.55; }
 .hero-badge { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 999px;
               background: rgb(255 255 255 / .14); border: 1px solid rgb(255 255 255 / .25); }
 .hero-badge .point { width: 8px; height: 8px; border-radius: 50%; background: #5be38f; animation: pouls 1.8s infinite; }
+/* Accès vendeuse toujours en haut de la vitrine (plus besoin de descendre jusqu'au pied de page) */
+.hero-haut { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.lien-vendeuse { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+                 color: #fff; text-decoration: none; background: rgb(255 255 255 / .16); border: 1px solid rgb(255 255 255 / .35);
+                 backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); transition: background .3s var(--courbe), transform .3s var(--ressort); }
+.lien-vendeuse:hover { background: rgb(255 255 255 / .28); transform: translateY(-1px); }
+.lien-vendeuse:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.lien-vendeuse .ico { width: 15px; height: 15px; }
 @keyframes pouls { 0% { box-shadow: 0 0 0 0 rgb(91 227 143 / .7); } 100% { box-shadow: 0 0 0 10px rgb(91 227 143 / 0); } }
 .hero .titre { color: #fff; margin-top: 14px; }
 .hero .titre em { background: var(--degrade-mangue); -webkit-background-clip: text; background-clip: text; animation: none; }
