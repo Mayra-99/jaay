@@ -28,9 +28,9 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 New-Item -ItemType Directory -Force build | Out-Null
 
 # ---------- Ce que le projet a créé (noms fixés dans les scripts des paliers) ----------
-$lambdas  = "jaay-catalogue", "jaay-depot", "jaay-vision", "jaay-ecoute", "jaay-redaction", "jaay-assistant"
+$lambdas  = "jaay-catalogue", "jaay-depot", "jaay-vision", "jaay-ecoute", "jaay-redaction", "jaay-assistant", "jaay-question"
 $roles    = "jaay-lambda-catalogue", "jaay-lambda-depot", "jaay-lambda-vision", "jaay-lambda-ecoute",
-            "jaay-lambda-redaction", "jaay-lambda-assistant", "jaay-ec2-ssm"
+            "jaay-lambda-redaction", "jaay-lambda-assistant", "jaay-lambda-question", "jaay-ec2-ssm"
 $buckets  = "jaay-photos-2612", "jaay-site-2612"
 $table    = "jaay-produits"
 $vocab    = "jaay-marche-fr"
