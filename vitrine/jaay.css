@@ -426,6 +426,12 @@ audio { width: 100%; margin-top: 14px; animation: apparait .5s var(--courbe) bot
 .icone-btn:hover { transform: rotate(180deg); }
 .icone-btn:active { transform: rotate(180deg) scale(.9); }
 .compteur { margin: 0 0 18px; }
+/* Recherche dans Mes fiches */
+.recherche-fiches { position: relative; margin: 0 0 14px; max-width: 560px; }
+.recherche-fiches .ico { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--indigo); pointer-events: none; z-index: 1; }
+.recherche-fiches .champ { padding-left: 48px; min-height: 52px; border: 0; border-radius: 16px; background: #fff; box-shadow: 0 12px 30px -12px rgb(0 0 0 / .5); }
+.recherche-fiches .champ:focus { box-shadow: 0 0 0 4px rgb(246 183 60 / .55), 0 12px 30px -12px rgb(0 0 0 / .5); }
+.resultat-recherche { margin: -4px 0 14px; font-size: 14px; font-weight: 600; color: #e6e1f0; }
 /* Choix de la liste : « À valider » / « En vitrine » */
 .vues { display: inline-flex; gap: 6px; padding: 5px; margin: 0 0 18px; border-radius: 999px; background: rgb(255 255 255 / .08); border: 1px solid rgb(255 255 255 / .14); max-width: 100%; }
 .vue { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 16px; border: 0; border-radius: 999px; background: transparent;
