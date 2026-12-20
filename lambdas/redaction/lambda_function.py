@@ -5,13 +5,14 @@
 # (Bedrock, API Converse) lui propose une description de 2-3 phrases ;
 # elle relit, corrige, puis PUBLIE. Rien n'est publié sans elle.
 #
-# 5 actions, toutes en POST JSON avec le code vendeuse :
+# 6 actions, toutes en POST JSON avec le code vendeuse :
 #   {"action": "lister",  "code": "..."}                      -> les brouillons
 #   {"action": "rediger", "code": "...", "id": "..."}         -> description proposée
 #   {"action": "publier", "code": "...", "id": "...", "produit": ..., "prix": ...,
 #    "unite": ..., "vendeuse": ..., "description": ...}        -> statut = publie
 #   {"action": "publies", "code": "..."}                      -> les produits en vitrine
 #   {"action": "retirer", "code": "...", "id": "..."}         -> statut = brouillon (sort de la vitrine)
+#   {"action": "supprimer", "code": "...", "id": "..."}       -> brouillon effacé pour de bon (fiche + fichiers)
 #
 # Droits de son rôle : lire et mettre à jour jaay-produits, lire entrees/,
 # copier la photo dans photos/, appeler UN modèle Bedrock et le garde-fou.
@@ -88,7 +89,7 @@ def fiche_en_texte(fiche):
     return "\n".join(lignes)
 
 
-# ---------------------------- Les 5 actions ----------------------------
+# ---------------------------- Les 6 actions ----------------------------
 def toutes_les_fiches():
     """Lire toute la table, page par page (un Scan rend au plus 1 Mo à la fois)."""
     fiches, rep = [], TABLE.scan()
@@ -218,6 +219,30 @@ def retirer(depot_id):
     return reponse(200, {"retire": True, "id": depot_id})
 
 
+def supprimer(depot_id):
+    """Effacer DÉFINITIVEMENT un brouillon : la fiche, puis ses fichiers (photo, vocal, transcription).
+    Un produit en vitrine ne peut pas être supprimé : il faut d'abord le retirer."""
+    try:
+        ancienne = TABLE.delete_item(
+            Key={"id": depot_id},
+            ConditionExpression="statut = :brouillon",           # jamais un produit publié
+            ExpressionAttributeValues={":brouillon": "brouillon"},
+            ReturnValues="ALL_OLD",
+        ).get("Attributes", {})
+    except TABLE.meta.client.exceptions.ConditionalCheckFailedException:
+        return reponse(409, {"erreur": "seul un brouillon peut être supprimé (retirez d'abord le produit de la vitrine)"})
+
+    # Les fichiers de ce dépôt : entrees/<id>/..., transcriptions/<id>.json, et photos/<id>.ext s'il a été publié
+    cles = [o["Key"] for o in S3.list_objects_v2(Bucket=BUCKET, Prefix=f"entrees/{depot_id}/").get("Contents", [])]
+    cles.append(f"transcriptions/{depot_id}.json")
+    photo = str(ancienne.get("photo", ""))
+    if photo.startswith(f"photos/{depot_id}."):                  # seulement la copie faite à la publication
+        cles.append(photo)
+    S3.delete_objects(Bucket=BUCKET, Delete={"Objects": [{"Key": c} for c in cles], "Quiet": True})
+    print(json.dumps({"action": "supprimer", "id": depot_id, "fichiers": cles}, ensure_ascii=False))
+    return reponse(200, {"supprime": True, "id": depot_id, "fichiers": len(cles)})
+
+
 def lambda_handler(event, context):
     try:
         corps = json.loads(event.get("body") or "{}")
@@ -237,4 +262,6 @@ def lambda_handler(event, context):
         return publies()
     if action == "retirer":
         return retirer(str(corps.get("id", "")))
-    return reponse(400, {"erreur": "action inconnue (lister, rediger, publier, publies ou retirer)"})
+    if action == "supprimer":
+        return supprimer(str(corps.get("id", "")))
+    return reponse(400, {"erreur": "action inconnue (lister, rediger, publier, publies, retirer ou supprimer)"})

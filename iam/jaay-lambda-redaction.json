@@ -4,7 +4,12 @@
     {
       "Sid": "LireEtCompleterLesFiches",
       "Effect": "Allow",
-      "Action": ["dynamodb:Scan", "dynamodb:GetItem", "dynamodb:UpdateItem"],
+      "Action": [
+        "dynamodb:Scan",
+        "dynamodb:GetItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem"
+      ],
       "Resource": "arn:aws:dynamodb:eu-west-1:*:table/jaay-produits"
     },
     {
@@ -18,6 +23,27 @@
       "Effect": "Allow",
       "Action": "s3:PutObject",
       "Resource": "arn:aws:s3:::jaay-photos-2612/photos/*"
+    },
+    {
+      "Sid": "SupprimerLesFichiersDUnBrouillon",
+      "Effect": "Allow",
+      "Action": "s3:DeleteObject",
+      "Resource": [
+        "arn:aws:s3:::jaay-photos-2612/entrees/*",
+        "arn:aws:s3:::jaay-photos-2612/transcriptions/*",
+        "arn:aws:s3:::jaay-photos-2612/photos/*"
+      ]
+    },
+    {
+      "Sid": "ListerLesFichiersDUnDepot",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::jaay-photos-2612",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": "entrees/*"
+        }
+      }
     },
     {
       "Sid": "AppelerUnSeulModeleViaLeProfilEurope",
@@ -37,7 +63,11 @@
     {
       "Sid": "EcrireSesPropresJournaux",
       "Effect": "Allow",
-      "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
       "Resource": "arn:aws:logs:eu-west-1:*:log-group:/aws/lambda/jaay-redaction:*"
     }
   ]
