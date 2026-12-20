@@ -267,6 +267,32 @@
           boutonPublier.replaceChildren(el("span", "Publier"));
         }
       };
+
+      // Corbeille : supprimer DÉFINITIVEMENT ce brouillon (fiche + photo + vocal), après confirmation
+      const corbeille = el("button", undefined, "corbeille"); corbeille.type = "button";
+      corbeille.title = "Supprimer définitivement";
+      corbeille.setAttribute("aria-label", "Supprimer définitivement ce brouillon");
+      corbeille.append(icone("corbeille"));
+      tete.append(corbeille);
+      corbeille.onclick = async () => {
+        const ok = await confirmer("Supprimer définitivement ?",
+          "La fiche « " + (infos.produit || "dépôt " + f.id) + " », sa photo et son vocal seront effacés. Impossible de revenir en arrière.",
+          "Supprimer", true);
+        if (!ok) return;
+        const boutons = [corbeille, ouvrir, boutonIA, boutonPublier];
+        boutons.forEach(b => { b.disabled = true; });
+        dire(message, "Suppression…", "info");
+        try {
+          await appeler("supprimer", { id: f.id });
+          toast("Fiche supprimée définitivement");
+          aValider = Math.max(0, aValider - 1); majCompteur();
+          replier(carte); if (!aValider) setTimeout(vide, 450);
+        } catch (err) {
+          if (err instanceof CodeRefuse) return codeRefuse();
+          dire(message, "Refusé : " + err.message, "erreur");
+          boutons.forEach(b => { b.disabled = false; });
+        }
+      };
       return carte;
     }
 

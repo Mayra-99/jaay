@@ -32,6 +32,7 @@
     actualiser: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
     alerte: '<path d="M12 4 2.5 20h19L12 4ZM12 10v4M12 17v.5"/>',
     telephone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>',
+    corbeille: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
     ranger: '<path d="M4 14v6h16v-6M12 4v11M8 11l4 4 4-4"/>',
     // Rayons
     fruit: '<path d="M12 7c-4.5-1.5-8 1.5-8 6s3 8 6 8c1 0 1.5-.5 2-.5s1 .5 2 .5c3 0 6-3.5 6-8s-3.5-7.5-8-6Z"/><path d="M12 7c0-2 1-3.5 3-4"/>',
@@ -110,7 +111,7 @@
   }
 
   // ---------- Fenêtre de confirmation (remplace confirm()) ----------
-  function confirmer(titre, texte, libelleOui) {
+  function confirmer(titre, texte, libelleOui, danger) {   // danger : bouton rouge (action sans retour)
     return new Promise(resoudre => {
       const avant = document.activeElement;
       const voile = el("div", undefined, "voile");
@@ -123,7 +124,7 @@
       f.setAttribute("aria-describedby", p.id);
       const actions = el("div", undefined, "actions");
       const non = el("button", "Annuler", "btn"); non.type = "button";
-      const oui = el("button", libelleOui || "Confirmer", "btn btn-principal"); oui.type = "button";
+      const oui = el("button", libelleOui || "Confirmer", danger ? "btn btn-danger" : "btn btn-principal"); oui.type = "button";
       actions.append(non, oui);
       f.append(h, p, actions);
       voile.append(f);
