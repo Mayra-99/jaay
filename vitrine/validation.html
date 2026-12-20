@@ -28,6 +28,12 @@
       <button type="button" class="vue" role="tab" id="vue-brouillons" aria-selected="true"><span id="compteur" aria-live="polite">Chargement…</span></button>
       <button type="button" class="vue" role="tab" id="vue-vitrine" aria-selected="false"><span data-icone="boutique" data-classe="ico-petit"></span><span id="compteur-vitrine">En vitrine</span></button>
     </div>
+    <div class="recherche-fiches" role="search">
+      <span data-icone="loupe"></span>
+      <label class="sr" for="chercher">Chercher dans mes fiches</label>
+      <input class="champ" id="chercher" type="search" placeholder="Chercher un produit, une vendeuse, un n° de dépôt…" autocomplete="off" enterkeyhint="search">
+    </div>
+    <p class="resultat-recherche" id="resultat-recherche" aria-live="polite" hidden></p>
     <p class="message" id="etat" aria-live="polite"></p>
     <div id="fiches"></div>
   </main>
@@ -320,6 +326,26 @@
     }
 
     // Changer de liste : « À valider » ou « En vitrine »
+    // ---------- Recherche dans la liste affichée (sans appel au serveur) ----------
+    // On compare sans majuscules ni accents : « tilene » trouve « Tilène ». Tous les mots tapés doivent s'y trouver.
+    const chercher = document.getElementById("chercher");
+    const resultat = document.getElementById("resultat-recherche");
+    const normaliser = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    function filtrer() {
+      const mots = normaliser(chercher.value).split(/\s+/).filter(Boolean);
+      const cartes = [...zone.querySelectorAll(".fiche:not(.squelette-carte)")];
+      let vues = 0;
+      for (const c of cartes) {
+        const texte = normaliser(c.textContent + " " + [...c.querySelectorAll("textarea, input")].map(e => e.value).join(" "));
+        const garde = mots.every(m => texte.includes(m));
+        c.hidden = !garde; if (garde) vues++;
+      }
+      resultat.hidden = !mots.length || !cartes.length;
+      resultat.textContent = vues ? vues + (vues > 1 ? " fiches trouvées" : " fiche trouvée") + " sur " + cartes.length
+                                  : "Aucune fiche ne correspond à « " + chercher.value.trim() + " ».";
+    }
+    chercher.addEventListener("input", filtrer);
+
     function choisirVue(nouvelle) {
       vue = nouvelle;
       document.getElementById("vue-brouillons").setAttribute("aria-selected", String(vue === "brouillons"));
@@ -331,7 +357,7 @@
 
     function squelettes() {
       zone.replaceChildren(...Array.from({ length: 2 }, () => {
-        const c = el("div", undefined, "carte fiche");
+        const c = el("div", undefined, "carte fiche squelette-carte");
         const t = el("div", undefined, "fiche-tete");
         const a = el("div", undefined, "squelette"); a.style.cssText = "width:76px;height:76px;flex:none";
         const b = el("div"); b.style.cssText = "flex:1;display:grid;gap:8px";
@@ -352,6 +378,7 @@
         aValider = brouillons.length; enVitrine = publies.length; majCompteur();
         const liste = vue === "vitrine" ? publies.map(afficherPublie) : brouillons.map(afficher);
         if (!liste.length) vide(); else zone.replaceChildren(...liste);
+        filtrer();                                     // garder la recherche en cours après un rechargement
       } catch (err) {
         if (err instanceof CodeRefuse) return codeRefuse();
         zone.replaceChildren();
