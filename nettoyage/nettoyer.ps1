@@ -112,8 +112,10 @@ foreach ($b in $buckets) {
 
 # ---------- 4. Le cahier DynamoDB ----------
 Titre "4. Table DynamoDB"
-aws dynamodb delete-table --table-name $table --query "TableDescription.TableStatus" --output text 2>$null
-if ($LASTEXITCODE -ne 0) { Write-Host "déjà absente : $table" }
+foreach ($t in @($table, "jaay-vendeuses")) {          # les fiches, puis les vendeuses et leurs empreintes de code
+  aws dynamodb delete-table --table-name $t --query "TableDescription.TableStatus" --output text 2>$null
+  if ($LASTEXITCODE -ne 0) { Write-Host "déjà absente : $t" }
+}
 
 # ---------- 5. Bedrock (garde-fou) et Transcribe (vocabulaire + tâches) ----------
 Titre "5. Garde-fou Bedrock, vocabulaire et tâches Transcribe"
