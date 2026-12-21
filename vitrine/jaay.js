@@ -144,26 +144,40 @@
 
   // ---------- Code vendeuse : gardé pour la durée de l'onglet seulement ----------
   const CLE = "jaay-code-vendeuse";
+  const CLE_MOI = "jaay-vendeuse";                // qui est connecté : {nom, cooperative}, donné par le serveur
   const code = {
     lire: () => sessionStorage.getItem(CLE) || "",
     ecrire: v => sessionStorage.setItem(CLE, v),
-    effacer: () => sessionStorage.removeItem(CLE)
+    effacer: () => { sessionStorage.removeItem(CLE); sessionStorage.removeItem(CLE_MOI); }
   };
+  const moi = {
+    lire: () => { try { return JSON.parse(sessionStorage.getItem(CLE_MOI)); } catch (e) { return null; } },
+    ecrire: v => sessionStorage.setItem(CLE_MOI, JSON.stringify(v))
+  };
+  // Le nom dans le bandeau : « Espace de Awa » (ou « Coopérative » pour le code commun)
+  function afficherNom() {
+    const m = moi.lire();
+    document.querySelectorAll(".bandeau .espace").forEach(e => {
+      e.textContent = !m ? "Espace vendeuse" : m.cooperative ? "Coopérative" : "Espace de " + m.nom;
+    });
+  }
 
   // Écran d'entrée de l'espace vendeuse : demande le code une seule fois par onglet.
   // suite(code) est appelée quand un code est connu. messageErreur : affiché si le code a été refusé.
-  // verifier(code) : facultatif, renvoie une promesse true (code accepté) / false (refusé).
+  // verifier(code) : facultatif, renvoie une promesse false (refusé), true, ou {nom, cooperative} (accepté).
   function entreeVendeuse(zone, suiteDemandee, messageErreur, verifier) {
     // Les onglets Ajouter / Mes fiches n'apparaissent qu'une fois le code accepté (classe « connecte »)
     document.body.classList.remove("connecte");
-    const suite = v => { document.body.classList.add("connecte"); suiteDemandee(v); };
+    const suite = v => { document.body.classList.add("connecte"); afficherNom(); suiteDemandee(v); };
     const deja = code.lire();
-    if (deja && !messageErreur) { suite(deja); return; }
+    // Déjà connectée dans cet onglet (et son nom est connu) : on entre directement
+    if (deja && !messageErreur && (!verifier || moi.lire())) { suite(deja); return; }
+    afficherNom();
     const bloc = el("section", undefined, "acces colonne ecran");
     const carte = el("div", undefined, "carte");
     const cad = el("div", undefined, "cadenas"); cad.append(icone("cadenas"));
     const titre = el("h1", "Espace vendeuse");
-    const aide = el("p", "Entrez votre code vendeuse. Il sert à relire et publier vos fiches ; il est oublié quand vous quittez l'espace.");
+    const aide = el("p", "Entrez votre code personnel. Il ouvre vos fiches, à votre nom ; il est oublié quand vous quittez l'espace.");
     const form = el("form");
     const lab = el("label", "Code vendeuse", "etiquette"); lab.htmlFor = "code-vendeuse";
     const champ = el("input", undefined, "champ");
@@ -181,11 +195,12 @@
       e.preventDefault();
       const v = champ.value.trim();
       if (!v) { msg.className = "message erreur"; msg.textContent = "Entrez le code."; return; }
+      let bon = true;
       if (verifier) {                               // on demande au serveur si le code est bon AVANT d'ouvrir l'espace
         ok.disabled = true;
         ok.replaceChildren(el("span", undefined, "roue"), el("span", "Vérification…"));
         msg.className = "message"; msg.textContent = "";
-        let bon = false, panne = null;
+        bon = false; let panne = null;
         try { bon = await verifier(v); } catch (err) { panne = err; }
         ok.disabled = false;
         ok.replaceChildren(el("span", "Entrer"));
@@ -193,6 +208,10 @@
         if (!bon) { msg.className = "message erreur"; msg.textContent = "Code incorrect."; champ.select(); return; }
       }
       code.ecrire(v);
+      if (verifier && typeof bon === "object") {   // le serveur a dit qui c'est : on le garde et on salue
+        moi.ecrire(bon);
+        toast(bon.cooperative ? "Bienvenue, coopérative" : "Bonjour " + bon.nom + " !");
+      }
       suite(v);
     };
   }
@@ -234,6 +253,6 @@
     }
   }
 
-  window.Jaay = { confettis, el, icone, poserIcones, rayon, tuile, prix, majuscule, toast, confirmer, code, entreeVendeuse, brancherQuitter };
+  window.Jaay = { confettis, el, icone, poserIcones, rayon, tuile, prix, majuscule, toast, confirmer, code, moi, entreeVendeuse, brancherQuitter };
   document.addEventListener("DOMContentLoaded", () => { poserIcones(); brancherQuitter(); });
 })();

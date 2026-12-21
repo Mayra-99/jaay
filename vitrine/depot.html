@@ -75,19 +75,24 @@
     const etat = document.getElementById("etat");
     const boutonEnvoyer = document.getElementById("envoyer");
 
-    // La fonction « rédaction » sert à vérifier le code vendeuse (même adresse que dans « Mes fiches »).
+    // La fonction « rédaction » reconnaît la vendeuse à son code (même adresse que dans « Mes fiches »).
     const URL_REDACTION = "https://65cpec3kdc3v34opyg7d76cn7m0wxdrx.lambda-url.eu-west-1.on.aws/";
-    async function verifierCode(code) {             // « lister » répond 403 si le code est faux
+    async function redaction(action, extra) {       // POST JSON avec le code ; 403 = code inconnu
       const rep = await fetch(URL_REDACTION, {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "lister", code })
+        body: JSON.stringify({ action, ...extra })
       });
-      if (rep.status === 403) return false;
-      if (!rep.ok) throw new Error("code " + rep.status);
-      return true;
+      const donnees = await rep.json().catch(() => ({}));
+      if (rep.status === 403) return null;
+      if (!rep.ok) throw new Error(donnees.erreur || "code " + rep.status);
+      return donnees;
+    }
+    async function verifierCode(code) {             // « moi » répond {nom, cooperative}, ou 403 si le code est faux
+      const qui = await redaction("moi", { code });
+      return qui || false;
     }
     // Entrée de l'espace : le code est vérifié puis gardé pour la durée de l'onglet.
-    // (La page n'envoie pas le code avec le dépôt : la fonction de dépôt ne le vérifie pas.)
+    // (La fonction de dépôt ne voit jamais le code : c'est la rédaction qui met le nom sur la fiche.)
     Jaay.entreeVendeuse(document.getElementById("acces"), () => {
       document.getElementById("acces").replaceChildren();
       document.getElementById("contenu").hidden = false;
@@ -256,6 +261,13 @@
         const rep = await fetch(url);                              // 1. le gardien donne 2 tickets
         const tickets = await rep.json();
         if (!rep.ok) throw new Error((tickets.erreur || "code " + rep.status) + " (" + extension(photo, "?") + " / " + extension(vocal, "?") + ")");
+        // 1 bis. Le nom de la vendeuse est posé sur la fiche AVANT l'arrivée des fichiers
+        const moi = Jaay.moi.lire();
+        if (moi && !moi.cooperative) {
+          dire("Fiche au nom de " + moi.nom + "…", "info");
+          const signe = await redaction("signer", { code: Jaay.code.lire(), id: tickets.id });
+          if (!signe) { Jaay.code.effacer(); location.reload(); return; }   // code retiré entre-temps : on le redemande
+        }
         dire("Envoi de la photo…", "info");
         await envoyer(tickets.photo, photo);                       // 2. la photo va dans entrees/<id>/
         dire("Envoi du message vocal…", "info");

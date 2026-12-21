@@ -85,6 +85,7 @@
       e.id = id; e.value = valeur ?? "";
       if (options && options.nombre) { e.inputMode = "numeric"; }
       if (options && options.max) e.maxLength = options.max;
+      if (options && options.fixe) { e.readOnly = true; e.classList.add("champ-fixe"); e.title = options.fixe; }
       bloc.append(lab, e);
       parent.append(bloc);
       return e;
@@ -114,7 +115,12 @@
       const produit = champ(grille, "Produit", infos.produit, { plein: true, max: 60 });
       const lePrixChamp = champ(grille, "Prix (F CFA)", infos.prix, { nombre: true });
       const unite = champ(grille, "Unité", infos.unite, { max: 30 });
-      const vendeuse = champ(grille, "Vendeuse", infos.vendeuse, { plein: true, max: 40 });
+      // Une vendeuse publie à SON nom (le serveur l'impose aussi) ; la coopérative peut le choisir
+      const m = Jaay.moi.lire();
+      const fixe = m && !m.cooperative;
+      if (fixe) infos.vendeuse = m.nom;
+      const vendeuse = champ(grille, "Vendeuse", infos.vendeuse,
+                             { plein: true, max: 40, fixe: fixe ? "Votre nom, mis automatiquement" : "" });
       const erreur = el("p", "", "message"); erreur.setAttribute("aria-live", "polite");
       const actions = el("div", undefined, "actions");
       const non = el("button", "Annuler", "btn"); non.type = "button";
@@ -123,7 +129,7 @@
       fen.append(h, aide, grille, erreur, actions);
       voile.append(fen);
       document.body.append(voile);
-      const premier = [produit, lePrixChamp, unite, vendeuse].find(c => !c.value.trim()) || produit;
+      const premier = [produit, lePrixChamp, unite, vendeuse].find(c => !c.value.trim() && !c.readOnly) || produit;
       premier.focus();
       const fermer = () => { voile.remove(); document.removeEventListener("keydown", touche); if (avant && avant.isConnected) avant.focus(); };
       const touche = e => {
@@ -192,7 +198,9 @@
       carte.append(ia);
 
       // Informations (produit, prix, unité, vendeuse) : gardées ici, modifiées dans une fenêtre
-      const infos = { produit: f.produit || "", prix: String(f.prix ?? ""), unite: f.unite || "", vendeuse: f.vendeuse || "" };
+      const m = Jaay.moi.lire();                     // une vendeuse : son nom est déjà là
+      const infos = { produit: f.produit || "", prix: String(f.prix ?? ""), unite: f.unite || "",
+                      vendeuse: f.vendeuse || (m && !m.cooperative ? m.nom : "") };
       const NOMS = { produit: "le produit", prix: "le prix", unite: "l'unité", vendeuse: "la vendeuse" };
       const manquants = () => Object.keys(NOMS).filter(k => !String(infos[k]).trim()).map(k => NOMS[k]);
       const rappel = el("p", "", "rappel");
@@ -427,14 +435,14 @@
       charger();                                                                   // chargement automatique
     }
     document.getElementById("actualiser").onclick = charger;
-    async function verifierCode(code) {             // « lister » répond 403 si le code est faux
+    async function verifierCode(code) {             // « moi » répond {nom, cooperative}, ou 403 si le code est faux
       const rep = await fetch(URL_REDACTION, {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "lister", code })
+        body: JSON.stringify({ action: "moi", code })
       });
       if (rep.status === 403) return false;
       if (!rep.ok) throw new Error("code " + rep.status);
-      return true;
+      return await rep.json();
     }
     Jaay.entreeVendeuse(document.getElementById("acces"), entrer, undefined, verifierCode);
   </script>
