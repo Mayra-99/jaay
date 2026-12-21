@@ -73,7 +73,7 @@ def catalogue_en_texte(produits):
     lignes = []
     for p in produits:
         ligne = (f"- {p.get('produit')} | rayon : {p.get('rayon', 'à préciser')} | "
-                 f"{nombre(p.get('prix'))} F CFA le {p.get('unite')} | vendeuse : {p.get('vendeuse')}")
+                 f"{nombre(p.get('prix'))} F CFA, unité : {p.get('unite')} | vendeuse : {p.get('vendeuse')}")
         if p.get("description"):
             ligne += f" | {p['description']}"
         lignes.append(ligne)
