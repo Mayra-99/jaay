@@ -95,6 +95,26 @@
   const prix = n => Number(n).toLocaleString("fr-FR") + " F";
   const majuscule = t => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 
+  // L'unité avec le bon petit mot devant : « le kilo », « la paire », « l'unité », « les 6 yards ».
+  // Si la vendeuse a déjà écrit l'article (« la paire », « Le mètre »), on le garde, en minuscule.
+  const FEMININS = ["paire", "pièce", "piece", "botte", "boîte", "boite", "bouteille", "douzaine", "tasse",
+    "barquette", "bassine", "calebasse", "planche", "plaquette", "portion", "poignée", "part", "tranche", "unité", "livre"];
+  function unite(u) {
+    u = String(u || "").trim();
+    if (!u) return "";
+    const minuscule = t => t.charAt(0).toLowerCase() + t.slice(1);          // « Kilo » -> « kilo »
+    const article = u.match(/^(l['’]\s*|(le|la|les|un|une|par|au|à la|a la)\s+)/i);
+    if (article) {                                                          // article déjà écrit : on le garde
+      const mot = article[1].trim().toLowerCase().replace("’", "'");
+      return mot + (mot === "l'" ? "" : " ") + minuscule(u.slice(article[0].length));
+    }
+    u = minuscule(u);
+    if (/^\d/.test(u)) return "les " + u;                                   // « 6 yards »
+    if (/^[aeiouyéèêàâîôûh]/i.test(u)) return "l'" + u;                      // « l'unité »
+    return (FEMININS.includes(u.split(/\s+/)[0]) ? "la " : "le ") + u;
+  }
+
+
   // ---------- Toast (message bref en bas de l'écran) ----------
   let zoneToast = null, minuteur = null;
   function toast(texte, duree) {
@@ -253,6 +273,6 @@
     }
   }
 
-  window.Jaay = { confettis, el, icone, poserIcones, rayon, tuile, prix, majuscule, toast, confirmer, code, moi, entreeVendeuse, brancherQuitter };
+  window.Jaay = { confettis, el, icone, poserIcones, rayon, tuile, prix, majuscule, unite, toast, confirmer, code, moi, entreeVendeuse, brancherQuitter };
   document.addEventListener("DOMContentLoaded", () => { poserIcones(); brancherQuitter(); });
 })();
