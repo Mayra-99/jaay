@@ -5,7 +5,14 @@
 # (Bedrock, API Converse) lui propose une description de 2-3 phrases ;
 # elle relit, corrige, puis PUBLIE. Rien n'est publié sans elle.
 #
-# 6 actions, toutes en POST JSON avec le code vendeuse :
+# Chaque vendeuse a SON code (table jaay-vendeuses : nom + empreinte SHA-256
+# du code, jamais le code lui-même). Le code commun CODE_VENDEUSE devient
+# celui de la COOPÉRATIVE : elle voit et gère toutes les fiches.
+# Une vendeuse ne voit et ne touche que SES fiches ; son nom est mis tout seul.
+#
+# 8 actions, toutes en POST JSON avec le code :
+#   {"action": "moi",     "code": "..."}                      -> {nom, cooperative} : qui est connecté
+#   {"action": "signer",  "code": "...", "id": "..."}         -> le dépôt <id> porte le nom de la vendeuse
 #   {"action": "lister",  "code": "..."}                      -> les brouillons
 #   {"action": "rediger", "code": "...", "id": "..."}         -> description proposée
 #   {"action": "publier", "code": "...", "id": "...", "produit": ..., "prix": ...,
@@ -14,11 +21,14 @@
 #   {"action": "retirer", "code": "...", "id": "..."}         -> statut = brouillon (sort de la vitrine)
 #   {"action": "supprimer", "code": "...", "id": "..."}       -> brouillon effacé pour de bon (fiche + fichiers)
 #
-# Droits de son rôle : lire et mettre à jour jaay-produits, lire entrees/,
+# Droits de son rôle : lire une ligne de jaay-vendeuses, lire et mettre à jour jaay-produits, lire entrees/,
 # copier la photo dans photos/, appeler UN modèle Bedrock et le garde-fou.
 # ==============================================================
+import hashlib
+import hmac
 import json
 import os
+import re
 from decimal import Decimal
 
 import boto3
@@ -26,11 +36,14 @@ from botocore.config import Config
 
 REGION = os.environ.get("AWS_REGION", "eu-west-1")
 TABLE = boto3.resource("dynamodb").Table(os.environ.get("TABLE", "jaay-produits"))
+VENDEUSES = boto3.resource("dynamodb").Table(os.environ.get("TABLE_VENDEUSES", "jaay-vendeuses"))
 BUCKET = os.environ.get("BUCKET", "jaay-photos-2612")
 MODELE = os.environ.get("MODELE", "eu.amazon.nova-lite-v1:0")
 GARDE_FOU_ID = os.environ.get("GARDE_FOU_ID", "")
 GARDE_FOU_VERSION = os.environ.get("GARDE_FOU_VERSION", "1")
-CODE_VENDEUSE = os.environ.get("CODE_VENDEUSE", "")      # jamais dans Git : donné au déploiement
+CODE_VENDEUSE = os.environ.get("CODE_VENDEUSE", "")      # code de la coopérative, jamais dans Git
+COOPERATIVE = "Coopérative"
+FORME_ID = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{6}$")      # forme d'un n° de dépôt (Lambda dépôt)
 
 # Prix catalogue (à vérifier sur https://aws.amazon.com/bedrock/pricing/) et taux BCEAO
 PRIX_ENTREE_1K = float(os.environ.get("PRIX_ENTREE_1K", "0.00006"))   # $ pour 1 000 jetons lus
@@ -89,7 +102,59 @@ def fiche_en_texte(fiche):
     return "\n".join(lignes)
 
 
-# ---------------------------- Les 6 actions ----------------------------
+# ---------------------------- Qui se connecte ? ----------------------------
+def empreinte(code):
+    """L'empreinte SHA-256 du code : c'est elle qui est rangée dans la table, pas le code."""
+    return hashlib.sha256(code.strip().encode("utf-8")).hexdigest()
+
+
+def qui(code):
+    """La coopérative (code commun), une vendeuse de la table, ou personne (None)."""
+    code = str(code or "").strip()
+    if not code:
+        return None
+    if CODE_VENDEUSE and hmac.compare_digest(code.encode("utf-8"), CODE_VENDEUSE.encode("utf-8")):
+        return {"nom": COOPERATIVE, "cooperative": True}
+    try:
+        vendeuse = VENDEUSES.get_item(Key={"empreinte": empreinte(code)}).get("Item")
+    except Exception as err:                       # table absente, droit manquant : on refuse, sans planter
+        print(json.dumps({"action": "qui", "erreur": str(err)}, ensure_ascii=False))
+        return None
+    if not vendeuse:
+        return None
+    return {"nom": str(vendeuse["nom"]), "cooperative": False}
+
+
+def a_elle(fiche, personne):
+    """La coopérative voit tout ; une vendeuse seulement les fiches à son nom."""
+    return personne["cooperative"] or fiche.get("vendeuse") == personne["nom"]
+
+
+def signer(depot_id, personne):
+    """Juste après le dépôt : on écrit le nom de la vendeuse sur la fiche <id>.
+    (La fiche est créée si les Lambdas vision et écoute ne sont pas encore passées :
+    elles ne touchent pas au champ vendeuse.) Un dépôt déjà signé par une autre est refusé."""
+    if not FORME_ID.match(depot_id):
+        return reponse(400, {"erreur": "numéro de dépôt invalide"})
+    if personne["cooperative"]:
+        return reponse(200, {"signe": False, "id": depot_id})   # la coopérative choisira le nom en publiant
+    try:
+        TABLE.update_item(Key={"id": depot_id}, UpdateExpression="SET vendeuse = :nom",
+                          ConditionExpression="attribute_not_exists(vendeuse) OR vendeuse = :nom",
+                          ExpressionAttributeValues={":nom": personne["nom"]})
+    except TABLE.meta.client.exceptions.ConditionalCheckFailedException:
+        return reponse(409, {"erreur": "ce dépôt appartient à une autre vendeuse"})
+    print(json.dumps({"action": "signer", "id": depot_id, "vendeuse": personne["nom"]}, ensure_ascii=False))
+    return reponse(200, {"signe": True, "id": depot_id, "vendeuse": personne["nom"]})
+
+
+def sa_fiche(depot_id, personne):
+    """La fiche <id> si elle existe ET appartient à la personne, sinon None (même réponse : on ne dit rien)."""
+    fiche = TABLE.get_item(Key={"id": depot_id}).get("Item")
+    return fiche if fiche and a_elle(fiche, personne) else None
+
+
+# ---------------------------- Les actions sur les fiches ----------------------------
 def toutes_les_fiches():
     """Lire toute la table, page par page (un Scan rend au plus 1 Mo à la fois)."""
     fiches, rep = [], TABLE.scan()
@@ -100,9 +165,9 @@ def toutes_les_fiches():
     return fiches
 
 
-def lister():
-    """Les fiches en brouillon, avec un lien de 10 min pour voir la photo (entrees/ reste privé)."""
-    brouillons = [f for f in toutes_les_fiches() if f.get("statut") == "brouillon"]
+def lister(personne):
+    """Les fiches en brouillon (les siennes), avec un lien de 10 min pour voir la photo (entrees/ reste privé)."""
+    brouillons = [f for f in toutes_les_fiches() if f.get("statut") == "brouillon" and a_elle(f, personne)]
     for f in brouillons:
         photo = str(f.get("photo", ""))
         if photo.startswith("entrees/"):
@@ -114,8 +179,8 @@ def lister():
     return reponse(200, {"brouillons": brouillons})
 
 
-def rediger(depot_id):
-    fiche = TABLE.get_item(Key={"id": depot_id}).get("Item")
+def rediger(depot_id, personne):
+    fiche = sa_fiche(depot_id, personne)
     if not fiche:
         return reponse(404, {"erreur": "fiche introuvable"})
     if fiche.get("statut") != "brouillon":
@@ -145,15 +210,17 @@ def rediger(depot_id):
     return reponse(200, {"bloque": False, "description": texte, "cout": depense})
 
 
-def publier(corps):
-    depot_id = corps.get("id", "")
-    fiche = TABLE.get_item(Key={"id": depot_id}).get("Item")
+def publier(corps, personne):
+    depot_id = str(corps.get("id", ""))
+    fiche = sa_fiche(depot_id, personne)
     if not fiche:
         return reponse(404, {"erreur": "fiche introuvable"})
     if "inapproprié" in str(fiche.get("signalement", "")):
         return reponse(422, {"erreur": "photo signalée comme inappropriée : publication refusée"})
 
     # 1. Vérifier ce que la vendeuse a saisi (on ne fait confiance à rien de ce qui vient du navigateur)
+    if not personne["cooperative"]:
+        corps = {**corps, "vendeuse": personne["nom"]}          # une vendeuse publie toujours à SON nom
     valeurs = {}
     for champ, limite in LIMITES.items():
         texte = str(corps.get(champ, "")).strip()
@@ -196,16 +263,18 @@ def publier(corps):
     return reponse(200, {"publie": True, "id": depot_id, "photo": photo})
 
 
-def publies():
-    """Les produits visibles dans la vitrine (statut = publie), par ordre alphabétique."""
-    produits = [f for f in toutes_les_fiches() if f.get("statut") == "publie"]
+def publies(personne):
+    """Les produits visibles dans la vitrine (statut = publie) — les siens —, par ordre alphabétique."""
+    produits = [f for f in toutes_les_fiches() if f.get("statut") == "publie" and a_elle(f, personne)]
     produits.sort(key=lambda f: str(f.get("produit", "")).lower())
     return reponse(200, {"publies": produits})
 
 
-def retirer(depot_id):
+def retirer(depot_id, personne):
     """Sortir un produit de la vitrine : il redevient un brouillon (rien n'est effacé).
     Son texte publié devient la proposition, pour pouvoir le republier tel quel."""
+    if not sa_fiche(depot_id, personne):
+        return reponse(404, {"erreur": "fiche introuvable"})
     try:
         TABLE.update_item(
             Key={"id": depot_id},
@@ -219,9 +288,11 @@ def retirer(depot_id):
     return reponse(200, {"retire": True, "id": depot_id})
 
 
-def supprimer(depot_id):
+def supprimer(depot_id, personne):
     """Effacer DÉFINITIVEMENT un brouillon : la fiche, puis ses fichiers (photo, vocal, transcription).
     Un produit en vitrine ne peut pas être supprimé : il faut d'abord le retirer."""
+    if not sa_fiche(depot_id, personne):
+        return reponse(404, {"erreur": "fiche introuvable"})
     try:
         ancienne = TABLE.delete_item(
             Key={"id": depot_id},
@@ -248,20 +319,26 @@ def lambda_handler(event, context):
         corps = json.loads(event.get("body") or "{}")
     except json.JSONDecodeError:
         return reponse(400, {"erreur": "JSON invalide"})
-    # Le code vendeuse : sans lui, personne ne publie (protection simple pour la démo)
-    if not CODE_VENDEUSE or corps.get("code") != CODE_VENDEUSE:
+    # Le code : sans un code connu (coopérative ou vendeuse), personne n'entre
+    personne = qui(corps.get("code"))
+    if not personne:
         return reponse(403, {"erreur": "code vendeuse incorrect"})
     action = corps.get("action")
+    depot_id = str(corps.get("id", ""))
+    if action == "moi":
+        return reponse(200, personne)
+    if action == "signer":
+        return signer(depot_id, personne)
     if action == "lister":
-        return lister()
+        return lister(personne)
     if action == "rediger":
-        return rediger(str(corps.get("id", "")))
+        return rediger(depot_id, personne)
     if action == "publier":
-        return publier(corps)
+        return publier(corps, personne)
     if action == "publies":
-        return publies()
+        return publies(personne)
     if action == "retirer":
-        return retirer(str(corps.get("id", "")))
+        return retirer(depot_id, personne)
     if action == "supprimer":
-        return supprimer(str(corps.get("id", "")))
-    return reponse(400, {"erreur": "action inconnue (lister, rediger, publier, publies, retirer ou supprimer)"})
+        return supprimer(depot_id, personne)
+    return reponse(400, {"erreur": "action inconnue (moi, signer, lister, rediger, publier, publies, retirer ou supprimer)"})
