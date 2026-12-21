@@ -628,3 +628,7 @@ body.en-appel { overflow: hidden; }
 .raccrocher:active { transform: scale(.9); }
 .raccrocher:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) { .appel-avatar, .appel-avatar::before, .appel-avatar::after { animation: none !important; } }
+
+/* Champ rempli automatiquement (nom de la vendeuse connectée) : lisible, mais pas modifiable */
+.champ.champ-fixe { background: #eef0f7; color: #3a4166; border-style: dashed; cursor: default; }
+.champ.champ-fixe:focus { box-shadow: none; }
