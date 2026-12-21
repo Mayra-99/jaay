@@ -59,7 +59,7 @@
       c.style.animationDelay = Math.min(i, 12) * 70 + "ms";
       const infos = el("div", undefined, "infos");
       const lePrix = el("div", prix(p.prix) + " ", "prix");
-      lePrix.append(el("small", "le " + p.unite));
+      lePrix.append(el("small", Jaay.unite(p.unite)));
       infos.append(lePrix, el("h2", majuscule(p.produit)));
       if (p.description) infos.append(el("p", p.description, "desc"));
       if (p.vendeuse) infos.append(el("div", "Vendu par " + p.vendeuse, "vendeuse"));

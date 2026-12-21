@@ -164,7 +164,7 @@
       const resume = el("div", undefined, "resume");
       const lePrix = el("div", f.prix ? prix(f.prix) : "Prix à préciser", "prix");
       const nom = el("div", f.produit ? majuscule(f.produit) : "Produit à préciser", "nom");
-      const details = el("div", (f.unite ? "le " + f.unite : "unité à préciser") + " · " + (f.rayon || "rayon à préciser"), "details");
+      const details = el("div", (f.unite ? Jaay.unite(f.unite) : "unité à préciser") + " · " + (f.rayon || "rayon à préciser"), "details");
       const statut = el("span", f.signalement ? "À compléter" : "Prêt à relire", "pastille " + (f.signalement ? "pastille-jaune" : "pastille-indigo"));
       resume.append(lePrix, nom, details, statut);
       tete.append(tuile(f.rayon, f.photo_url || "", f.produit || "photo du dépôt"), resume);
@@ -207,7 +207,7 @@
       function majResume() {
         lePrix.textContent = infos.prix ? prix(infos.prix) : "Prix à préciser";
         nom.textContent = infos.produit ? majuscule(infos.produit) : "Produit à préciser";
-        details.textContent = (infos.unite ? "le " + infos.unite : "unité à préciser") + " · " + (infos.vendeuse || "vendeuse à préciser");
+        details.textContent = (infos.unite ? Jaay.unite(infos.unite) : "unité à préciser") + " · " + (infos.vendeuse || "vendeuse à préciser");
         const m = manquants();
         rappel.textContent = m.length ? "À compléter : " + m.join(", ") : "";
         rappel.hidden = !m.length;
@@ -324,7 +324,7 @@
       resume.append(
         el("div", p.prix ? prix(p.prix) : "Prix à préciser", "prix"),
         el("div", majuscule(p.produit || "Produit"), "nom"),
-        el("div", (p.unite ? "le " + p.unite : "") + (p.vendeuse ? " · " + p.vendeuse : ""), "details"),
+        el("div", (p.unite ? Jaay.unite(p.unite) : "") + (p.vendeuse ? " · " + p.vendeuse : ""), "details"),
         el("span", "En vitrine", "pastille pastille-verte"));
       tete.append(tuile(p.rayon, p.photo ? "/" + p.photo : "", p.produit || "photo"), resume);
       carte.append(tete);

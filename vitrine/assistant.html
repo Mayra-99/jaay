@@ -97,7 +97,7 @@
         const m = el("div", undefined, "carte mini");
         const t = el("div");
         const titre = el("b", majuscule(p.produit));
-        t.append(titre, el("span", prix(p.prix) + " le " + p.unite + (p.vendeuse ? " · " + p.vendeuse : "")));
+        t.append(titre, el("span", prix(p.prix) + " " + Jaay.unite(p.unite) + (p.vendeuse ? " · " + p.vendeuse : "")));
         m.append(tuile(p.rayon, p.photo ? "/" + p.photo : "", p.produit), t);
         zone.append(m);
       });
